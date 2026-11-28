@@ -1,6 +1,6 @@
 import type { On, RenderElement } from 'claude-code'
 import { toggleConsole } from './console'
-import { percentText } from './format'
+import { fixedPercentText } from './format'
 import { activeAlertsOf, isStale, percentLevel } from './health'
 import { BRAND } from './mod'
 import { BAND, GRADIENTS, type Gradient, gradientAt } from './palette'
@@ -42,7 +42,7 @@ function reading(
     <Box key={key} columnGap={1} flexShrink={0} alignItems="center">
       {uiIcon(ui, glyph, loadColor)}
       {meter(ui, `${key}-meter`, percent, READING_CELLS, gradient, BAND.empty)}
-      <Text color={LEVEL_COLORS[level]}>{`${percentText(percent)}${LEVEL_MARKS[level]}`}</Text>
+      <Text color={LEVEL_COLORS[level]}>{`${fixedPercentText(percent)}${LEVEL_MARKS[level]}`}</Text>
     </Box>
   )
 }

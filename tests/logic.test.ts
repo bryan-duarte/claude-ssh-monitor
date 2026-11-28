@@ -2,6 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import { dialogOf, escalationOf, killPlan, worktreeRemovePlan } from '../hooks/lib/action-dialogs'
 import { markOf } from '../hooks/lib/agent-marks'
 import { agentViews } from '../hooks/lib/agents'
+import { fixedAgeSince, fixedPercentText } from '../hooks/lib/format'
 import { activeAlertsOf, isStale, percentLevel } from '../hooks/lib/health'
 import { emptyHistory, nextHistory } from '../hooks/lib/history'
 import { isLeaseFree } from '../hooks/lib/lease'
@@ -81,6 +82,15 @@ test('a host alert stays active only inside the history window', () => {
   expect(activeAlertsOf(history, 'devbox', 1300).length).toBe(1)
   expect(activeAlertsOf(history, 'other', 1300).length).toBe(0)
   expect(activeAlertsOf(history, 'devbox', 1700).length).toBe(0)
+})
+
+test('band percents and panel ages keep one width', () => {
+  expect(fixedPercentText(9)).toBe('  9%')
+  expect(fixedPercentText(100)).toBe('100%')
+  expect(fixedPercentText(null)).toBe('   ?')
+  expect(fixedAgeSince(995, 1000)).toBe(' 5s ago')
+  expect(fixedAgeSince(400, 1000)).toBe('10m ago')
+  expect(fixedAgeSince(null, 1000)).toBe('never')
 })
 
 test('the stale chip counts old worktrees without agents', () => {

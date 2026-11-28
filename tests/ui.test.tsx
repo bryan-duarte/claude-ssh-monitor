@@ -50,7 +50,7 @@ test('the band shows meters and the warning mark', async ($, on) => {
   seedState(on, { snapshot: shaped(snapshot()) })
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...BAND, surface })
-    expect((await ui.find({ type: 'Text', text: /^72%!$/ }))?.text).toBe('72%!')
+    expect((await ui.find({ type: 'Text', text: /^ 72%!$/ }))?.text).toBe(' 72%!')
     expect(await ui.find({ type: 'Text', text: /devbox/ })).toBeDefined()
     await ui.unmount()
   }

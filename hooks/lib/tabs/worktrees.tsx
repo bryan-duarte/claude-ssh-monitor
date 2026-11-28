@@ -1,5 +1,5 @@
 import { measureGuidance } from '../failure-guidance'
-import { age, ageSince, compactSize, daysSince, storageSize } from '../format'
+import { age, ageSince, compactSize, daysSince, fixedAgeSince, storageSize } from '../format'
 import { TOKYO_NIGHT as c, GRADIENTS, gradientAt, mixColors } from '../palette'
 import type { HostWorktrees, WorktreeFilter, WorktreeItem } from '../schemas'
 import { WORKTREE_FILTERS } from '../schemas'
@@ -187,12 +187,12 @@ export function worktreesPanel(view: TabView): Tree {
     key: `worktrees-${host.label}`,
     title: worktreesTitle(view, worktrees.total_kb),
     rightTitle: isTerminal(ui) ? (
-      <Text color={c.comment}>{ageSince(worktrees.measured_at)}</Text>
+      <Text color={c.comment}>{fixedAgeSince(worktrees.measured_at)}</Text>
     ) : (
       <Text>
         <Text color={c.comment}>reclaimable </Text>
         <Text color={c.orange}>{storageSize(facts.reclaimableKib)}</Text>
-        <Text color={c.comment}>{` · measured ${ageSince(worktrees.measured_at)}`}</Text>
+        <Text color={c.comment}>{` · measured ${fixedAgeSince(worktrees.measured_at)}`}</Text>
       </Text>
     ),
     actions: isTerminal(ui) ? undefined : iconPicker(ui, 'layers', filterDropdown(view, facts)),

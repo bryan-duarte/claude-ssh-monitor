@@ -1,6 +1,6 @@
 import { dockerOfHost, isRunningContainer, sortedContainers } from '../docker'
 import { measureGuidance } from '../failure-guidance'
-import { age, ageSince, storageSize } from '../format'
+import { age, ageSince, fixedAgeSince, storageSize } from '../format'
 import { TOKYO_NIGHT as c } from '../palette'
 import type { DockerContainer, HostDocker } from '../schemas'
 import type { Tree } from '../ui/ui'
@@ -152,8 +152,8 @@ export function dockerPanel(view: TabView): Tree {
     rightTitle: (
       <Text color={c.comment}>
         {isTerminal(ui)
-          ? ageSince(docker.measured_at)
-          : `${docker.containers.filter(isRunningContainer).length} running of ${docker.containers.length} · measured ${ageSince(docker.measured_at)}`}
+          ? fixedAgeSince(docker.measured_at)
+          : `${docker.containers.filter(isRunningContainer).length} running of ${docker.containers.length} · measured ${fixedAgeSince(docker.measured_at)}`}
       </Text>
     ),
     actions: isTerminal(ui) ? undefined : pruneButton(view, docker),
