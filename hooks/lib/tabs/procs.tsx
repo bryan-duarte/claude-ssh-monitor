@@ -150,6 +150,9 @@ export function procsPanel(view: TabView): Tree {
     title: panelTitle(ui, 'activity', 'procs', c.magenta),
     rightTitle: <Text color={c.comment}>{`top ${processes.length} · by ${SORTS[choices.sort].name}`}</Text>,
     actions: isTerminal(ui) ? undefined : sortPicker(view),
-    children: [tableHeader(view), ...processes.map(process => processRow(view, process))],
+    children:
+      processes.length > 0
+        ? [tableHeader(view), ...processes.map(process => processRow(view, process))]
+        : [<Text color={c.comment}>No processes in the last poll.</Text>],
   })
 }

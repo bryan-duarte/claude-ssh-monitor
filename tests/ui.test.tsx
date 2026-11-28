@@ -334,3 +334,27 @@ test('a chart with the same samples comes from the cache, new samples build a ne
   expect(historyChart(ui, { ...chartProps, samples: [10, 20, 30] })).toBe(first)
   expect(historyChart(ui, { ...chartProps, samples: [10, 20, 31] })).not.toBe(first)
 })
+
+test('a mod error blames the mod and gives one Next step', async ($, on) => {
+  seedState(on, { error: { reason: 'mod_bug', detail: 'TypeError: boom' } })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect((await ui.find({ type: 'Text', text: /stopped with an error/ }))?.text).toBe('The ssh-monitor mod stopped with an error.')
+  expect((await ui.find({ type: 'Text', text: /^Next: / }))?.text).toBe('Next: Read ~/.local/state/ssh-monitor/herdwatch.log, and report the error.')
+  await ui.unmount()
+})
+
+test('a pane with no data says it waits for the first poll', async ($, on) => {
+  seedState(on, {})
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect((await ui.find({ type: 'Text', text: /first poll/ }))?.text).toBe('Waiting for the first poll of your hosts…')
+  expect(await ui.find({ type: 'Text', text: /^notice$/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('the procs tab says when the last poll had no processes', async ($, on) => {
+  const choices = { host: 'devbox', tab: 'procs', range: 60, filter: 'all', sort: 'cpu' }
+  seedState(on, { snapshot: shaped(snapshot({ hosts: [hostSnapshot({ processes: [] })] })), choices: shaped(choices) })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect((await ui.find({ type: 'Text', text: /No processes/ }))?.text).toBe('No processes in the last poll.')
+  await ui.unmount()
+})
