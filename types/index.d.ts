@@ -360,6 +360,7 @@ declare module 'claude-code' {
       choices: Shaped<ConsoleChoices>
       actionStatus: ActionStatus | null
       dialog: PendingDialog | null
+      openPortMenu: string | null
       checkingPruneOn: string | null
       showAllWorktrees: boolean
       isKeyboardOn: boolean

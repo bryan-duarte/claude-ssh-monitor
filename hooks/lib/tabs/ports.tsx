@@ -4,8 +4,8 @@ import type { AgentProcess, ListeningPort, Tunnel } from '../schemas'
 import { tunnelOfPort } from '../tunnels'
 import { agentIcon, agentLabel, programLabel } from '../ui/icons'
 import type { Tree } from '../ui/ui'
-import { fixedCell, growCell, isTerminal, killButton, panel, panelTitle, rowButton } from '../ui/widgets'
-import type { TabView } from './view'
+import { fixedCell, growCell, isTerminal, killButton, panel, panelTitle, rowButton, textButton } from '../ui/widgets'
+import { portKey, type TabView } from './view'
 
 const FIRST_KILLABLE_PID = 2
 const DOWN_ROW_TINT = 0.12
@@ -105,6 +105,7 @@ function compactPortRow(view: TabView, port: ListeningPort, context: PortRowCont
   const owner = agentProcessWithPid(view, port.agent_pid)
   const portColor = isDown(port) ? c.red : context.tunnel ? c.green : port.pinned ? c.blue : c.cyan
   const portText = `${context.tunnel ? '↗' : ':'}${port.port}${port.pinned ? ` ${PIN_MARK}` : ''}`
+  const isMenuOpen = view.openPortMenu === portKey(host.label, port.port)
   return (
     <Box key={`port-${host.label}-${port.port}`} flexDirection="column">
       <Box columnGap={1} alignItems="center">
@@ -117,11 +118,63 @@ function compactPortRow(view: TabView, port: ListeningPort, context: PortRowCont
           rowButton(ui, {
             key: `port-menu-${host.label}-${port.port}`,
             glyph: 'more',
-            onPress: () => view.act.portMenu(port, context.tunnel !== null),
+            color: isMenuOpen ? c.blue : undefined,
+            onPress: () => view.act.portMenu(port),
           }),
           true,
         )}
       </Box>
+      {isMenuOpen ? portActionRow(view, port, context.tunnel !== null) : null}
+    </Box>
+  )
+}
+
+function portActionRow(view: TabView, port: ListeningPort, hasTunnel: boolean): Tree {
+  const { ui, host } = view
+  const { Box } = ui.el
+  const key = (action: string): string => `port-${action}-${host.label}-${port.port}`
+  const closeThen = (action: () => void) => () => {
+    view.act.portMenu(null)
+    action()
+  }
+  const { pid } = port
+  const canKill = port.listening && pid !== null && pid >= FIRST_KILLABLE_PID
+  return (
+    <Box key={key('actions')} columnGap={2} paddingLeft={2} flexWrap="wrap">
+      {port.listening
+        ? textButton(
+            ui,
+            key('open'),
+            '↗ open',
+            c.green,
+            closeThen(() => view.act.openPort(port)),
+          )
+        : null}
+      {hasTunnel
+        ? textButton(
+            ui,
+            key('stop'),
+            '■ stop tunnel',
+            c.yellow,
+            closeThen(() => view.act.stopTunnel(port)),
+          )
+        : null}
+      {textButton(
+        ui,
+        key('pin'),
+        port.pinned ? '◆ unpin' : '◆ pin',
+        c.blue,
+        closeThen(() => view.act.togglePin(port)),
+      )}
+      {canKill
+        ? textButton(
+            ui,
+            key('kill'),
+            '✕ kill',
+            c.red,
+            closeThen(() => view.act.kill(pid)),
+          )
+        : null}
     </Box>
   )
 }

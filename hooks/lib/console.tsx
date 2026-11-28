@@ -1,14 +1,14 @@
 import type { EngineInterface as Engine, On } from 'claude-code'
 import { dockerContainerPlan, killPlan, worktreeRemovePlan } from './action-dialogs'
 import { clearStatus } from './action-status'
-import { choosePortAction, confirmAndRun, previewPrune } from './actions'
+import { confirmAndRun, previewPrune } from './actions'
 import { agentViews } from './agents'
 import { dockerOfHost } from './docker'
 import { hostHealth } from './health'
 import { CHART_RANGE_SAMPLES, SECONDS_PER_SAMPLE } from './history'
 import { BRAND, CONSOLE_PANE } from './mod'
 import { TOKYO_NIGHT as c, healthColor } from './palette'
-import type { ChartRange, ConsoleChoices, ConsoleTab, HostSnapshot, KeysMessage, Snapshot } from './schemas'
+import type { ChartRange, ConsoleChoices, ConsoleTab, HostSnapshot, KeysMessage, ListeningPort, Snapshot } from './schemas'
 import { CONSOLE_TABS, isRecord, PROCESS_SORTS, WORKTREE_FILTERS } from './schemas'
 import {
   choose,
@@ -21,16 +21,18 @@ import {
   readHistory,
   readIsConsoleOpen,
   readIsKeyboardOn,
+  readOpenPortMenu,
   readShowAllWorktrees,
   readSnapshot,
   readTunnels,
   readWorktrees,
   updateIsConsoleOpen,
   updateIsKeyboardOn,
+  updateOpenPortMenu,
   updateShowAllWorktrees,
 } from './store'
 import { contentOfTab } from './tabs'
-import { isWide, type TabActions, type TabView } from './tabs/view'
+import { isWide, portKey, type TabActions, type TabView } from './tabs/view'
 import { openPort, refreshTunnels, stopTunnel, togglePin } from './tunnels'
 import { uiIcon } from './ui/icons'
 import { hostNotesPanel, noticePanel, unreachablePanel, waitingPanel } from './ui/notices'
@@ -80,6 +82,17 @@ const shownHost = (snapshot: Snapshot | null, choices: ConsoleChoices): HostSnap
 async function selectHost($: Engine, label: string): Promise<void> {
   await choose($, { host: label, filter: 'all' })
   await updateShowAllWorktrees($, () => false)
+  await updateOpenPortMenu($, () => null)
+}
+
+async function selectTab($: Engine, tab: ConsoleTab): Promise<void> {
+  await choose($, { tab })
+  await updateOpenPortMenu($, () => null)
+}
+
+async function togglePortMenu($: Engine, host: HostSnapshot, port: ListeningPort | null): Promise<void> {
+  const key = port ? portKey(host.label, port.port) : null
+  await updateOpenPortMenu($, current => (current === key ? null : key))
 }
 
 async function onKey($: Engine, key: string): Promise<void> {
@@ -161,7 +174,7 @@ function hostControl($: Engine, ui: Ui, view: NavigationView): Tree {
 
 function viewControl($: Engine, ui: Ui, view: NavigationView): Tree {
   const tabs = viewOptions(view)
-  const onTab = (tab: ConsoleTab) => void choose($, { tab })
+  const onTab = (tab: ConsoleTab) => void selectTab($, tab)
   const hasRoomForTabs = isTerminal(ui) && tabColumns(tabs) <= view.bodyColumns - FRAME_PADDING_COLUMNS
   if (hasRoomForTabs) return tabStrip(ui, { key: 'console-tabs', options: tabs, selected: view.choices.tab, onSelect: onTab })
   return iconPicker(
@@ -237,7 +250,7 @@ function tabActions($: Engine, host: HostSnapshot): TabActions {
     togglePin: port => void togglePin($, host, port.port, port.pinned),
     openPort: port => void openPort($, host, port.port),
     stopTunnel: port => void stopTunnel($, host, port.port),
-    portMenu: (port, hasTunnel) => void choosePortAction($, host, port, hasTunnel),
+    portMenu: port => void togglePortMenu($, host, port),
     sortBy: sort => void choose($, { sort }),
     filterWorktrees: filter => {
       void choose($, { filter })
@@ -263,7 +276,7 @@ async function applyDropdownChoice($: Engine, element: string, value: string): P
     if (isOneOf(CHART_RANGE_SAMPLES, range)) await choose($, { range })
     return
   }
-  if (element === 'view-picker' && isOneOf(CONSOLE_TABS, value)) return choose($, { tab: value })
+  if (element === 'view-picker' && isOneOf(CONSOLE_TABS, value)) return selectTab($, value)
   if (element === 'sort' && isOneOf(PROCESS_SORTS, value)) return choose($, { sort: value })
   if (element === 'host-picker') {
     const hosts = (await readSnapshot($))?.hosts ?? []
@@ -365,6 +378,7 @@ export function wireConsole(on: On): void {
           worktrees: worktreesByHost,
           docker: dockerByHost,
           tunnels: await readTunnels($),
+          openPortMenu: await readOpenPortMenu($),
           checkingPruneOn: await readCheckingPruneOn($),
           showAllWorktrees: await readShowAllWorktrees($),
         }

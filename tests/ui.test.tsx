@@ -257,3 +257,23 @@ test('the kill dialog draws its lines, the option and a focused Cancel', async (
     await ui.unmount()
   }
 })
+
+const PORT_MENU_CASES = [
+  { port: 3000, isListening: true },
+  { port: 5432, isListening: false },
+] as const
+
+for (const { port, isListening } of PORT_MENU_CASES) {
+  test(`an open menu of port ${port} shows ${isListening ? 'every action' : 'only pin'} under the row`, async ($, on) => {
+    const choices = { host: 'devbox', tab: 'ports', range: 60, filter: 'all', sort: 'cpu' }
+    seedState(on, { snapshot: shaped(snapshot()), choices: shaped(choices), openPortMenu: `devbox:${port}` })
+    const shownType = isListening ? 'Button' : undefined
+    for (const surface of SURFACES) {
+      const ui = await $.ui.mount({ ...NARROW_PANE, surface })
+      expect((await ui.find({ key: `port-pin-devbox-${port}` }))?.type).toBe('Button')
+      expect((await ui.find({ key: `port-open-devbox-${port}` }))?.type).toBe(shownType)
+      expect((await ui.find({ key: `port-kill-devbox-${port}` }))?.type).toBe(shownType)
+      await ui.unmount()
+    }
+  })
+}

@@ -28,6 +28,7 @@ const tunnelsAtom = atom({ plugin: 'ssh-monitor', key: 'tunnels' } as const, [],
 const choicesAtom = atom({ plugin: 'ssh-monitor', key: 'choices' } as const, DEFAULT_CHOICES, { shape: SHAPE })
 const actionStatusAtom = atom({ plugin: 'ssh-monitor', key: 'actionStatus' } as const, null)
 const dialogAtom = atom({ plugin: 'ssh-monitor', key: 'dialog' } as const, null)
+const openPortMenuAtom = atom({ plugin: 'ssh-monitor', key: 'openPortMenu' } as const, null)
 const checkingPruneOnAtom = atom({ plugin: 'ssh-monitor', key: 'checkingPruneOn' } as const, null)
 const showAllWorktreesAtom = atom({ plugin: 'ssh-monitor', key: 'showAllWorktrees' } as const, false)
 const isKeyboardOnAtom = atom({ plugin: 'ssh-monitor', key: 'isKeyboardOn' } as const, false)
@@ -135,6 +136,14 @@ export async function updateDialog(
   change: (current: PendingDialog | null) => PendingDialog | null,
 ): Promise<PendingDialog | null> {
   return update($, dialogAtom, change)
+}
+
+export async function readOpenPortMenu($: Engine): Promise<string | null> {
+  return read($, openPortMenuAtom)
+}
+
+export async function updateOpenPortMenu($: Engine, change: (current: string | null) => string | null): Promise<string | null> {
+  return update($, openPortMenuAtom, change)
 }
 
 export async function readCheckingPruneOn($: Engine): Promise<string | null> {
