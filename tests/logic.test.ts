@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import { dialogOf, escalationOf, killPlan, worktreeRemovePlan } from '../hooks/lib/action-dialogs'
 import { markOf } from '../hooks/lib/agent-marks'
 import { agentViews } from '../hooks/lib/agents'
-import { isStale, percentLevel } from '../hooks/lib/health'
+import { activeAlertsOf, isStale, percentLevel } from '../hooks/lib/health'
 import { emptyHistory, nextHistory } from '../hooks/lib/history'
 import { isLeaseFree } from '../hooks/lib/lease'
 import { GRADIENTS, gradientAt } from '../hooks/lib/palette'
@@ -73,6 +73,14 @@ test('history adds swap and shares each alert once', () => {
   expect(first.hosts.devbox?.swap.length).toBe(1)
   expect(second.alerts.length).toBe(1)
   expect(second.alerts[0]?.id).toBe('1000:hot:devbox:')
+})
+
+test('a host alert stays active only inside the history window', () => {
+  const alert = { kind: 'hot' as const, label: 'devbox', cpu_pct: 95, mem_pct: 40, top_process: 'node', port: null }
+  const history = nextHistory(emptyHistory(), snapshot({ generated_at: 1000, alerts: [alert] }), 1000)
+  expect(activeAlertsOf(history, 'devbox', 1300).length).toBe(1)
+  expect(activeAlertsOf(history, 'other', 1300).length).toBe(0)
+  expect(activeAlertsOf(history, 'devbox', 1700).length).toBe(0)
 })
 
 test('the stale chip counts old worktrees without agents', () => {

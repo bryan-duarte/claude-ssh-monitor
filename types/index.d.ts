@@ -366,9 +366,7 @@ declare module 'claude-code' {
       isKeyboardOn: boolean
       isConsoleOpen: boolean
       clockKey: string
-      seenAlertIds: string[]
       ownerId: string
-      startedAt: number
     }
   }
 }

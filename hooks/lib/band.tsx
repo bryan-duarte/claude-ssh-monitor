@@ -1,11 +1,11 @@
 import type { On, RenderElement } from 'claude-code'
 import { toggleConsole } from './console'
 import { percentText } from './format'
-import { isStale, percentLevel } from './health'
+import { activeAlertsOf, isStale, percentLevel } from './health'
 import { BRAND } from './mod'
 import { TOKYO_NIGHT as c, GRADIENTS, type Gradient, gradientAt, levelColor } from './palette'
-import type { HostSnapshot, MonitorSettings, PercentLevel } from './schemas'
-import { readError, readIsConsoleOpen, readSnapshot } from './store'
+import type { HostSnapshot, MonitorHistory, MonitorSettings, PercentLevel } from './schemas'
+import { readError, readHistory, readIsConsoleOpen, readSnapshot } from './store'
 import { uiIcon } from './ui/icons'
 import { forSurface, type Tree, type Ui, uiOf } from './ui/ui'
 import { joinWith, meter, SEPARATOR, type UiGlyphName } from './ui/widgets'
@@ -46,15 +46,17 @@ function reading(
   )
 }
 
-function hostSegment(ui: Ui, host: HostSnapshot, settings: MonitorSettings): Tree {
+function hostSegment(ui: Ui, host: HostSnapshot, settings: MonitorSettings, history: MonitorHistory): Tree {
   const { Box, Text } = ui.el
   const key = `host-${host.label}`
+  const hasActiveAlert = activeAlertsOf(history, host.label).length > 0
   const label = (
     <Box columnGap={1} alignItems="center" flexShrink={0}>
       {uiIcon(ui, 'server', c.blue)}
       <Text color={c.blue} weight="semibold">
         {host.label}
       </Text>
+      {hasActiveAlert ? <Box key={`${key}-alert`}>{uiIcon(ui, 'triangle-alert', c.red)}</Box> : null}
     </Box>
   )
   if (host.state !== 'ok') {
@@ -76,8 +78,13 @@ function hostSegment(ui: Ui, host: HostSnapshot, settings: MonitorSettings): Tre
   )
 }
 
+const ALERT_MARK_COLUMNS = 2
+
 const segmentColumns = (host: HostSnapshot): number =>
-  host.label.length + 3 + (host.state === 'ok' ? 2 * (READING_COLUMNS + 1) + 2 : UNREACHABLE_MARKS[host.state].mark.length + 1)
+  host.label.length +
+  3 +
+  ALERT_MARK_COLUMNS +
+  (host.state === 'ok' ? 2 * (READING_COLUMNS + 1) + 2 : UNREACHABLE_MARKS[host.state].mark.length + 1)
 
 function hostsThatFit(hosts: HostSnapshot[], bodyColumns: number): HostSnapshot[] {
   let room = bodyColumns - TOGGLE_COLUMNS - OVERFLOW_COLUMNS - 2
@@ -124,7 +131,8 @@ export function wireBand(on: On): void {
     if (snapshot.hosts.length === 0) return frame([<Text color={c.dim}>{`${BRAND}: add hosts`}</Text>])
     const shownHosts = hostsThatFit(snapshot.hosts, e.props.bodyColumns)
     const hiddenCount = snapshot.hosts.length - shownHosts.length
-    const segments = shownHosts.map(host => hostSegment(ui, host, snapshot.settings))
+    const history = await readHistory($)
+    const segments = shownHosts.map(host => hostSegment(ui, host, snapshot.settings, history))
     return frame([
       ...joinWith(segments, divider),
       hiddenCount > 0 ? <Text color={c.comment}>{`+${hiddenCount}`}</Text> : null,

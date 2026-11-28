@@ -1,5 +1,4 @@
 import type { EngineInterface as Engine } from 'claude-code'
-import { toastNewAlerts } from './alerts'
 import { DOCKER_TIMEOUT_MS, measureTimeoutMs, runBackend, SNAPSHOT_TIMEOUT_MS } from './backend'
 import { clockKey } from './health'
 import { historyOrNull, nextHistory, SECONDS_PER_SAMPLE } from './history'
@@ -19,7 +18,6 @@ import {
   readSnapshot,
   updateClockKey,
   updateOwnerId,
-  updateStartedAt,
 } from './store'
 import { refreshTunnels } from './tunnels'
 
@@ -85,7 +83,6 @@ async function pollOnce($: Engine, isLeader: boolean): Promise<void> {
   const history = isLeader ? nextHistory(sharedHistory, parsed.snapshot, nowInSeconds()) : sharedHistory
   if (isLeader) await writeSharedHistory($, history)
   await publish($, parsed.snapshot, history)
-  await toastNewAlerts($, history)
   if (isLeader) startDueMeasures($, parsed.snapshot)
 }
 
@@ -106,7 +103,6 @@ async function tick($: Engine): Promise<void> {
 
 export async function startPoller($: Engine): Promise<void> {
   await updateOwnerId($, id => id || crypto.randomUUID())
-  await updateStartedAt($, startedAt => startedAt || nowInSeconds())
   await loadChoices($)
   $.clock.every(POLL_INTERVAL_MS, () => void tick($))
   void tick($)

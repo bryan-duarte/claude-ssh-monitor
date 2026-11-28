@@ -1,6 +1,7 @@
 import { ageSince } from './format'
+import { EVENT_WINDOW_SECONDS } from './history'
 import { nowInSeconds } from './mod'
-import type { HostHealth, HostSnapshot, MonitorSettings, PercentLevel, Snapshot } from './schemas'
+import type { HostHealth, HostSnapshot, MonitorHistory, MonitorSettings, PercentLevel, SharedAlert, Snapshot } from './schemas'
 
 const SECONDS_PER_MINUTE = 60
 
@@ -32,3 +33,6 @@ export function clockKey(snapshot: Snapshot | null, now: number): string {
   const lateAge = isPollLate(snapshot, now) ? ageSince(snapshot.generated_at, now) : 'on time'
   return `${lateAge}:${staleHostCount}:${minute}`
 }
+
+export const activeAlertsOf = (history: MonitorHistory, label: string, now: number = nowInSeconds()): SharedAlert[] =>
+  history.alerts.filter(alert => alert.label === label && now - alert.at <= EVENT_WINDOW_SECONDS)

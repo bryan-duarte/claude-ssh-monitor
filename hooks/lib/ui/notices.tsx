@@ -3,7 +3,7 @@ import { ageSince } from '../format'
 import { isPollLate } from '../health'
 import { nowInSeconds } from '../mod'
 import { TOKYO_NIGHT as c } from '../palette'
-import type { BackendFailure, HostSnapshot, MonitorSettings, Snapshot } from '../schemas'
+import type { BackendFailure, HostSnapshot, MonitorSettings, SharedAlert, Snapshot } from '../schemas'
 import type { Tree, Ui } from './ui'
 import { hostTitle, panel, panelTitle } from './widgets'
 
@@ -79,5 +79,27 @@ export function waitingPanel(ui: Ui, host: HostSnapshot, hostNumber: number): Tr
     key: `state-${host.label}`,
     title: hostTitle(ui, host.label, hostNumber, c.blue),
     children: [<Text color={c.comment}>… waiting for the first poll</Text>],
+  })
+}
+
+function alertLine(alert: SharedAlert): string {
+  const since = ageSince(alert.at)
+  if (alert.kind === 'port_down') return `:${alert.port} is down · the pinned port stopped listening · ${since}`
+  const usage = `cpu ${alert.cpu_pct ?? '?'}% · mem ${alert.mem_pct ?? '?'}%`
+  return `${alert.label} is hot · ${usage} · top: ${alert.top_process || '?'} · ${since}`
+}
+
+export function alertsPanel(ui: Ui, host: HostSnapshot, alerts: SharedAlert[]): Tree {
+  if (alerts.length === 0) return null
+  const { Text } = ui.el
+  return panel(ui, {
+    key: `alerts-${host.label}`,
+    title: panelTitle(ui, 'triangle-alert', 'alerts', c.red),
+    borderColor: c.red,
+    children: alerts.map(alert => (
+      <Text key={`alert-${alert.id}`} color={c.red}>
+        {alertLine(alert)}
+      </Text>
+    )),
   })
 }

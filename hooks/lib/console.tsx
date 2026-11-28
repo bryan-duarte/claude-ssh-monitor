@@ -4,7 +4,7 @@ import { clearStatus } from './action-status'
 import { confirmAndRun, previewPrune } from './actions'
 import { agentViews } from './agents'
 import { dockerOfHost } from './docker'
-import { hostHealth } from './health'
+import { activeAlertsOf, hostHealth } from './health'
 import { CHART_RANGE_SAMPLES, SECONDS_PER_SAMPLE } from './history'
 import { BRAND, CONSOLE_PANE } from './mod'
 import { TOKYO_NIGHT as c, healthColor } from './palette'
@@ -35,7 +35,7 @@ import { contentOfTab } from './tabs'
 import { isWide, portKey, type TabActions, type TabView } from './tabs/view'
 import { openPort, refreshTunnels, stopTunnel, togglePin } from './tunnels'
 import { uiIcon } from './ui/icons'
-import { hostNotesPanel, noticePanel, unreachablePanel, waitingPanel } from './ui/notices'
+import { alertsPanel, hostNotesPanel, noticePanel, unreachablePanel, waitingPanel } from './ui/notices'
 import { statusLine } from './ui/status-line'
 import { forSurface, type Tree, type Ui, uiOf } from './ui/ui'
 import {
@@ -358,12 +358,13 @@ export function wireConsole(on: On): void {
     const body: Tree[] = [noticePanel(ui, snapshot, failure)]
     let tabToolbar: Tree = null
     if (snapshot && host) {
+      const history = await readHistory($)
+      body.push(alertsPanel(ui, host, activeAlertsOf(history, host.label)))
       const isPending = host.state === 'pending'
       if (isPending) body.push(waitingPanel(ui, host, hostNumber))
       if (!isPending && host.state !== 'ok') body.push(unreachablePanel(ui, host, hostNumber, snapshot.settings))
       if (!isPending && host.problems.length > 0) body.push(hostNotesPanel(ui, host))
       if (!isPending) {
-        const history = await readHistory($)
         const view: TabView = {
           act: tabActions($, host),
           ui,

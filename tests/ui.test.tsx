@@ -290,3 +290,28 @@ for (const isConsoleOpen of [false, true]) {
     }
   })
 }
+
+test('an active alert marks the band host and lists itself in the console', async ($, on) => {
+  const now = Math.floor(Date.now() / 1000)
+  const alert = {
+    kind: 'hot',
+    label: 'devbox',
+    cpu_pct: 95,
+    mem_pct: 70,
+    top_process: 'node',
+    port: null,
+    id: 'a1',
+    at: now - 120,
+  }
+  const history = { hosts: {}, agents: {}, events: {}, pids: {}, alerts: [alert] }
+  seedState(on, { snapshot: shaped(snapshot()), history: shaped(history) })
+  for (const surface of SURFACES) {
+    const band = await $.ui.mount({ ...BAND, surface })
+    expect(await band.find({ key: 'host-devbox-alert' })).toBeDefined()
+    await band.unmount()
+    const pane = await $.ui.mount({ ...PANE, surface })
+    const line = await pane.find({ type: 'Text', text: /is hot/ })
+    expect(line?.text).toBe('devbox is hot · cpu 95% · mem 70% · top: node · 2m ago')
+    await pane.unmount()
+  }
+})

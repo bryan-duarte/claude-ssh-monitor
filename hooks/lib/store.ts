@@ -34,9 +34,7 @@ const showAllWorktreesAtom = atom({ plugin: 'ssh-monitor', key: 'showAllWorktree
 const isKeyboardOnAtom = atom({ plugin: 'ssh-monitor', key: 'isKeyboardOn' } as const, false)
 const isConsoleOpenAtom = atom({ plugin: 'ssh-monitor', key: 'isConsoleOpen' } as const, false)
 const clockKeyAtom = atom({ plugin: 'ssh-monitor', key: 'clockKey' } as const, '')
-const seenAlertIdsAtom = atom({ plugin: 'ssh-monitor', key: 'seenAlertIds' } as const, [])
 const ownerIdAtom = atom({ plugin: 'ssh-monitor', key: 'ownerId' } as const, '')
-const startedAtAtom = atom({ plugin: 'ssh-monitor', key: 'startedAt' } as const, 0)
 
 const publishedSignatures = { worktrees: '', docker: '' }
 
@@ -189,26 +187,10 @@ export async function updateClockKey($: Engine, change: (current: string) => str
   return update($, clockKeyAtom, change)
 }
 
-export async function readSeenAlertIds($: Engine): Promise<string[]> {
-  return read($, seenAlertIdsAtom)
-}
-
-export async function updateSeenAlertIds($: Engine, change: (current: string[]) => string[]): Promise<string[]> {
-  return update($, seenAlertIdsAtom, change)
-}
-
 export async function readOwnerId($: Engine): Promise<string> {
   return read($, ownerIdAtom)
 }
 
 export async function updateOwnerId($: Engine, change: (current: string) => string): Promise<string> {
   return update($, ownerIdAtom, change)
-}
-
-export async function readStartedAt($: Engine): Promise<number> {
-  return read($, startedAtAtom)
-}
-
-export async function updateStartedAt($: Engine, change: (current: number) => number): Promise<number> {
-  return update($, startedAtAtom, change)
 }
