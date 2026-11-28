@@ -1,56 +1,28 @@
 import type { EngineInterface as Engine } from 'claude-code'
-import { type AskOption, type AskPlan, dockerPrunePlan, killPlan } from './action-dialogs'
+import { dialogOf, dockerPrunePlan, escalationOf, killPlan } from './action-dialogs'
 import { runAction } from './action-run'
 import { reportStatus, runWithStatus } from './action-status'
+import { openDialog } from './dialog-pane'
 import { BRAND } from './mod'
-import type { ActionResult, HostSnapshot, ListeningPort } from './schemas'
+import type { AskOption, AskPlan, HostSnapshot, ListeningPort, PendingDialog } from './schemas'
 import { readCheckingPruneOn, updateCheckingPruneOn } from './store'
 import { openPort, stopTunnel, togglePin } from './tunnels'
 
 const CANCEL_LABEL = 'Cancel'
 let isAsking = false
 
-async function ask($: Engine, plan: AskPlan, question: string, options: AskOption[]): Promise<AskOption | null> {
-  const labels = [...options.map(option => option.label), CANCEL_LABEL]
-  try {
-    const answer = await $.ui.ask(question, { header: plan.header, options: labels })
-    return options.find(option => option.label === answer) ?? null
-  } catch {
-    return null
-  }
-}
-
 const runningText = (plan: AskPlan, option: AskOption): string => `${option.label} on ${plan.label}…`
 
-async function runOption($: Engine, plan: AskPlan, option: AskOption): Promise<ActionResult> {
+export async function runChosen($: Engine, dialog: PendingDialog, option: AskOption): Promise<void> {
+  const { plan } = dialog
   const actionArguments = [...plan.args, ...option.flags]
-  return runWithStatus($, runningText(plan, option), () => runAction($, plan.name, plan.label, actionArguments))
-}
-
-async function runPlan($: Engine, plan: AskPlan): Promise<void> {
-  const option = await ask($, plan, plan.question, plan.options)
-  if (!option) return
-  const result = await runOption($, plan, option)
-  const escalation = plan.escalation
-  const canEscalate = !result.ok && escalation !== null && result.reason === escalation.reason
-  if (!canEscalate) return
-  const forceOption: AskOption = { label: escalation.label, flags: [...option.flags, escalation.flag] }
-  const escalationQuestion = [result.message, result.detail, `${escalation.label}?`].filter(Boolean).join('\n')
-  const forced = await ask($, plan, escalationQuestion, [forceOption])
-  if (forced) await runOption($, plan, forced)
+  const result = await runWithStatus($, runningText(plan, option), () => runAction($, plan.name, plan.label, actionArguments))
+  const escalation = escalationOf(dialog, option, result)
+  if (escalation) await openDialog($, escalation)
 }
 
 export async function confirmAndRun($: Engine, plan: AskPlan): Promise<void> {
-  if (isAsking) {
-    $.ui.toast(`${BRAND}: Another action waits for an answer.`)
-    return
-  }
-  isAsking = true
-  try {
-    await runPlan($, plan)
-  } finally {
-    isAsking = false
-  }
+  await openDialog($, dialogOf(plan))
 }
 
 const numberOrZero = (candidate: unknown): number => Number(candidate) || 0

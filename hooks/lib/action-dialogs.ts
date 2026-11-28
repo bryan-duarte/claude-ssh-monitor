@@ -1,30 +1,36 @@
 import { homeRelative, storageSize } from './format'
 import { BRAND } from './mod'
-import type { ActionFailureReason, ActionName, DockerContainer, HostSnapshot, WorktreeItem } from './schemas'
-
-export type AskOption = { label: string; flags: string[] }
-
-type AskEscalation = { reason: ActionFailureReason; label: string; flag: string }
-
-export type AskPlan = {
-  header: string
-  question: string
-  name: ActionName
-  label: string
-  args: string[]
-  options: AskOption[]
-  escalation: AskEscalation | null
-}
+import type {
+  ActionResult,
+  AskOption,
+  AskPlan,
+  DialogLine,
+  DockerContainer,
+  HostSnapshot,
+  PendingDialog,
+  WorktreeItem,
+} from './schemas'
 
 type PrunePreview = { imagesKib: number; volumesKib: number }
 
 const UNNAMED_BRANCH = /^(detached |\?$)/
-const WARNING_GLYPH = '⚠'
 
 const countText = (count: number, singular: string, plural: string): string => `${count} ${count === 1 ? singular : plural}`
 
-const questionOf = (details: string[], warnings: string[], title: string): string =>
-  [...details, ...warnings.map(warning => `${WARNING_GLYPH} ${warning}`), `${title}?`].join('\n')
+const linesOf = (details: string[], warnings: string[]): DialogLine[] => [
+  ...details.map(text => ({ text, isWarning: false })),
+  ...warnings.map(text => ({ text, isWarning: true })),
+]
+
+export const dialogOf = (plan: AskPlan): PendingDialog => ({ plan, lines: plan.lines, options: plan.options })
+
+export function escalationOf(dialog: PendingDialog, chosen: AskOption, result: ActionResult): PendingDialog | null {
+  const { escalation } = dialog.plan
+  if (result.ok || escalation === null || result.reason !== escalation.reason) return null
+  const lines = linesOf([result.message, result.detail].filter(Boolean), [])
+  const forceOption: AskOption = { label: escalation.label, flags: [...chosen.flags, escalation.flag] }
+  return { plan: dialog.plan, lines, options: [forceOption] }
+}
 
 function processName(host: HostSnapshot, pid: number): string {
   const topProcess = host.processes.find(process => process.pid === pid)
@@ -47,7 +53,7 @@ export function killPlan(host: HostSnapshot, pid: number): AskPlan {
   details.push(`${BRAND} sends TERM to the process and every process under it.`)
   return {
     header: 'Kill',
-    question: questionOf(details, [], 'Kill process'),
+    lines: linesOf(details, []),
     name: 'kill',
     label: host.label,
     args: [String(pid)],
@@ -72,7 +78,7 @@ export function worktreeRemovePlan(host: HostSnapshot, worktree: WorktreeItem): 
   const deleteBranchOption: AskOption = { label: 'Remove + delete branch', flags: ['--delete-branch'] }
   return {
     header: 'Worktree',
-    question: questionOf(details, warnings, 'Remove worktree'),
+    lines: linesOf(details, warnings),
     name: 'worktree-remove',
     label: host.label,
     args: [worktree.absolute_path, ...(hasChanges ? ['--force'] : [])],
@@ -84,10 +90,9 @@ export function worktreeRemovePlan(host: HostSnapshot, worktree: WorktreeItem): 
 export function dockerContainerPlan(host: HostSnapshot, container: DockerContainer, name: 'docker-stop' | 'docker-rm'): AskPlan {
   const isStop = name === 'docker-stop'
   const warnings = isStop ? [] : ['Docker deletes the files that the container wrote. The image stays.']
-  const title = isStop ? 'Stop container' : 'Remove container'
   return {
     header: 'Container',
-    question: questionOf([`${container.name} (${container.image}) on ${host.label}.`], warnings, title),
+    lines: linesOf([`${container.name} (${container.image}) on ${host.label}.`], warnings),
     name,
     label: host.label,
     args: [container.id],
@@ -103,7 +108,7 @@ export function dockerPrunePlan(host: HostSnapshot, preview: PrunePreview): AskP
   ]
   return {
     header: 'Docker',
-    question: questionOf(details, ['Docker downloads a deleted image again when a container needs it.'], 'Prune Docker data'),
+    lines: linesOf(details, ['Docker downloads a deleted image again when a container needs it.']),
     name: 'docker-prune',
     label: host.label,
     args: [],

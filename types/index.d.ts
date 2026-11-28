@@ -280,6 +280,24 @@ export type ActionFailureReason =
   | 'port_busy'
   | 'ssh_failed'
 
+export type AskOption = { label: string; flags: string[] }
+
+export type DialogLine = { text: string; isWarning: boolean }
+
+export type AskEscalation = { reason: ActionFailureReason; label: string; flag: string }
+
+export type AskPlan = {
+  header: string
+  lines: DialogLine[]
+  name: ActionName
+  label: string
+  args: string[]
+  options: AskOption[]
+  escalation: AskEscalation | null
+}
+
+export type PendingDialog = { plan: AskPlan; lines: DialogLine[]; options: AskOption[] }
+
 export type ActionResult =
   | { ok: true; message: string; data: Record<string, unknown> }
   | { ok: false; reason: ActionFailureReason; message: string; detail: string }
@@ -341,6 +359,7 @@ declare module 'claude-code' {
       tunnels: Shaped<Tunnel[]>
       choices: Shaped<ConsoleChoices>
       actionStatus: ActionStatus | null
+      dialog: PendingDialog | null
       checkingPruneOn: string | null
       showAllWorktrees: boolean
       isKeyboardOn: boolean

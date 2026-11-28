@@ -227,3 +227,33 @@ test('a running action has no dismiss button', async ($, on) => {
   expect(await ui.find({ key: 'dismiss-action-status' })).toBeUndefined()
   await ui.unmount()
 })
+
+const DIALOG_PANE = {
+  ...PANE,
+  requestId: 'ssh-monitor-dialog',
+  props: { ...PANE.props, title: 'Kill', bodyColumns: 48 },
+} as const
+
+test('the kill dialog draws its lines, the option and a focused Cancel', async ($, on) => {
+  const plan = {
+    header: 'Kill',
+    lines: [
+      { text: 'node (pid 4120) on devbox.', isWarning: false },
+      { text: 'It holds port :3000.', isWarning: true },
+    ],
+    name: 'kill',
+    label: 'devbox',
+    args: ['4120'],
+    options: [{ label: 'Kill', flags: [] }],
+    escalation: null,
+  }
+  seedState(on, { dialog: { plan, lines: plan.lines, options: plan.options } })
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...DIALOG_PANE, surface })
+    expect((await ui.find({ type: 'Text', text: /pid 4120/ }))?.text).toBe('node (pid 4120) on devbox.')
+    expect((await ui.find({ type: 'Text', text: /holds port/ }))?.text).toBe('⚠ It holds port :3000.')
+    expect((await ui.find({ key: 'dialog-option-0' }))?.props.hotkey).toBe('1')
+    expect((await ui.find({ key: 'dialog-cancel' }))?.props.autoFocus).toBe(true)
+    await ui.unmount()
+  }
+})

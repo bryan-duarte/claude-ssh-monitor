@@ -8,6 +8,7 @@ import type {
   ConsoleChoices,
   DockerByHost,
   MonitorHistory,
+  PendingDialog,
   Snapshot,
   Tunnel,
   WorktreesByHost,
@@ -26,6 +27,7 @@ const dockerAtom = atom({ plugin: 'ssh-monitor', key: 'docker' } as const, {}, {
 const tunnelsAtom = atom({ plugin: 'ssh-monitor', key: 'tunnels' } as const, [], { shape: SHAPE })
 const choicesAtom = atom({ plugin: 'ssh-monitor', key: 'choices' } as const, DEFAULT_CHOICES, { shape: SHAPE })
 const actionStatusAtom = atom({ plugin: 'ssh-monitor', key: 'actionStatus' } as const, null)
+const dialogAtom = atom({ plugin: 'ssh-monitor', key: 'dialog' } as const, null)
 const checkingPruneOnAtom = atom({ plugin: 'ssh-monitor', key: 'checkingPruneOn' } as const, null)
 const showAllWorktreesAtom = atom({ plugin: 'ssh-monitor', key: 'showAllWorktrees' } as const, false)
 const isKeyboardOnAtom = atom({ plugin: 'ssh-monitor', key: 'isKeyboardOn' } as const, false)
@@ -122,6 +124,17 @@ export async function updateActionStatus(
   change: (current: ActionStatus | null) => ActionStatus | null,
 ): Promise<ActionStatus | null> {
   return update($, actionStatusAtom, change)
+}
+
+export async function readDialog($: Engine): Promise<PendingDialog | null> {
+  return read($, dialogAtom)
+}
+
+export async function updateDialog(
+  $: Engine,
+  change: (current: PendingDialog | null) => PendingDialog | null,
+): Promise<PendingDialog | null> {
+  return update($, dialogAtom, change)
 }
 
 export async function readCheckingPruneOn($: Engine): Promise<string | null> {
