@@ -21,6 +21,15 @@ export const TOKYO_NIGHT = {
   purple: '#9d7cd8',
 } as const
 
+export const BAND = {
+  dim: '#737aa2',
+  empty: '#737aa2',
+  blue: '#5a7fd6',
+  green: '#4f9a2e',
+  yellow: '#b8862e',
+  red: '#d9475e',
+} as const
+
 export type Gradient = readonly string[]
 
 export const GRADIENTS = {
