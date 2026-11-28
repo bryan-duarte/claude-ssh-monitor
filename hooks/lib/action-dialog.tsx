@@ -10,7 +10,16 @@ import { forSurface, type Tree, type Ui, uiOf } from './ui/ui'
 
 const CANCEL_LABEL = 'Cancel'
 
+const isSameDialog = (current: PendingDialog | null, pressed: PendingDialog): boolean =>
+  current !== null && JSON.stringify(current) === JSON.stringify(pressed)
+
 async function chooseOption($: Engine, dialog: PendingDialog, option: AskOption): Promise<void> {
+  let isClaimed = false
+  await updateDialog($, current => {
+    isClaimed = isSameDialog(current, dialog)
+    return isClaimed ? null : current
+  })
+  if (!isClaimed) return
   await closeDialog($)
   await runChosen($, dialog, option)
 }

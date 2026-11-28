@@ -66,8 +66,6 @@ const RANGE_OPTIONS: ChoiceOption<ChartRange>[] = CHART_RANGE_SAMPLES.map(sample
 export async function toggleConsole($: Engine): Promise<void> {
   if (await readIsConsoleOpen($)) {
     await $.ui.close({ id: CONSOLE_PANE })
-    await updateIsConsoleOpen($, () => false)
-    await updateIsKeyboardOn($, () => false)
     return
   }
   const opened = await $.ui.open({ id: CONSOLE_PANE, title: BRAND, backgroundColor: c.background })
@@ -309,11 +307,10 @@ export function wireConsole(on: On): void {
     return {}
   })
 
-  on('ui.close', async ($, e, next) => {
-    if (e.id === CONSOLE_PANE) {
-      await updateIsConsoleOpen($, () => false)
-      await updateIsKeyboardOn($, () => false)
-    }
+  on('ui.close', { id: CONSOLE_PANE }, async ($, e, next) => {
+    await updateIsConsoleOpen($, () => false)
+    await updateIsKeyboardOn($, () => false)
+    await updateOpenPortMenu($, () => null)
     return next(e)
   })
 
