@@ -277,3 +277,16 @@ for (const { port, isListening } of PORT_MENU_CASES) {
     }
   })
 }
+
+for (const isConsoleOpen of [false, true]) {
+  test(`the band toggle draws the ${isConsoleOpen ? 'open' : 'closed'} panel glyph in a Button`, async ($, on) => {
+    seedState(on, { snapshot: shaped(snapshot()), isConsoleOpen })
+    for (const surface of SURFACES) {
+      const ui = await $.ui.mount({ ...BAND, surface })
+      const toggle = await ui.find({ key: 'toggle' })
+      expect(toggle?.type).toBe('Button')
+      expect(toggle?.text).toBe(isConsoleOpen ? '◨' : '◫')
+      await ui.unmount()
+    }
+  })
+}

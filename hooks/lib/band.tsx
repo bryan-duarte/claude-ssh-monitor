@@ -16,8 +16,8 @@ const TOGGLE_HOTKEY = 'm'
 const TOGGLE_COLUMNS = 4
 const OVERFLOW_COLUMNS = 4
 const READING_COLUMNS = 1 + 1 + READING_CELLS + 1 + 6
-const OPEN_GLYPH = '◧'
-const CLOSED_GLYPH = '□'
+const OPEN_TOGGLE_GLYPH = '◨'
+const CLOSED_TOGGLE_GLYPH = '◫'
 const FAILED_POLL_MARK = '!'
 const LEVEL_MARKS: Record<PercentLevel, string> = { critical: '!!', warning: '!', normal: '' }
 const UNREACHABLE_MARKS = {
@@ -102,7 +102,7 @@ export function wireBand(on: On): void {
     const divider = (): Tree => <Text color={c.border}>{SEPARATOR}</Text>
     const toggle = (
       <Button key="toggle" plain hotkey={TOGGLE_HOTKEY} onPress={() => void toggleConsole($)}>
-        <Text color={isOpen ? c.blue : c.dim}>{isOpen ? OPEN_GLYPH : CLOSED_GLYPH}</Text>
+        <Text color={isOpen ? c.blue : c.dim}>{isOpen ? OPEN_TOGGLE_GLYPH : CLOSED_TOGGLE_GLYPH}</Text>
       </Button>
     )
     const failedPoll = error ? (
