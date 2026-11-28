@@ -71,7 +71,11 @@ export async function toggleConsole($: Engine): Promise<void> {
     return
   }
   const opened = await $.ui.open({ id: CONSOLE_PANE, title: BRAND, backgroundColor: c.background })
-  if (!opened.isPlaced) $.ui.toast(`${BRAND}: the console waits for room: ${opened.reason}`)
+  if (!opened.isPlaced) {
+    await $.ui.close({ id: CONSOLE_PANE })
+    $.ui.toast(`${BRAND}: the console did not open: ${opened.reason}`)
+    return
+  }
   await updateIsConsoleOpen($, () => true)
   void refreshTunnels($).catch(() => undefined)
 }
@@ -293,7 +297,7 @@ const isKeysMessage = (data: unknown): data is KeysMessage =>
   isRecord(data) && (data.type === 'focus' || (data.type === 'key' && typeof data.key === 'string'))
 
 export async function startConsole($: Engine): Promise<void> {
-  await $.command.register({ name: 'ssh-monitor', description: 'Show or hide the SSH host monitor' })
+  await $.command.register({ name: 'ssh-monitor', description: 'Show or hide the SSH host monitor', immediate: true })
   const isConsoleOpen = (await $.ui.panes()).some(pane => pane.id === CONSOLE_PANE)
   await updateIsConsoleOpen($, () => isConsoleOpen)
   await updateIsKeyboardOn($, () => false)
@@ -302,8 +306,7 @@ export async function startConsole($: Engine): Promise<void> {
 export function wireConsole(on: On): void {
   on('command.run', { command: 'ssh-monitor' }, async $ => {
     await toggleConsole($)
-    const isOpen = await readIsConsoleOpen($)
-    return { text: isOpen ? `${BRAND} console opened.` : `${BRAND} console closed.`, isTextDisplayOnly: true }
+    return {}
   })
 
   on('ui.close', async ($, e, next) => {

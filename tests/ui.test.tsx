@@ -315,3 +315,11 @@ test('an active alert marks the band host and lists itself in the console', asyn
     await pane.unmount()
   }
 })
+
+test('/ssh-monitor opens the console and writes no transcript text', async ($, on) => {
+  seedState(on, {})
+  on('command.run', () => ({ text: 'the engine ran the command' }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  const answer = await $.command.run({ command: 'ssh-monitor', args: '' } as never)
+  expect((answer as { text?: string }).text).toBeUndefined()
+})
