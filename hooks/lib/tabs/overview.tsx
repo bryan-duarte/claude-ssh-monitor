@@ -109,7 +109,7 @@ function metricSection(ui: Ui, props: MetricBoxProps): Tree {
             {props.label}
           </Text>
         </Box>
-        {meter(ui, `${props.key}-meter`, props.percent, meterCells, props.gradient, c.terminalBlack)}
+        {meter(ui, `${props.key}-meter`, props.percent, meterCells, props.gradient)}
         {percentCell(ui, props.percent, props.settings)}
       </Box>
       <Box paddingLeft={ROW_LABEL_COLUMNS + 1}>

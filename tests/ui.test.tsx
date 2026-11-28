@@ -358,3 +358,15 @@ test('the procs tab says when the last poll had no processes', async ($, on) => 
   expect((await ui.find({ type: 'Text', text: /No processes/ }))?.text).toBe('No processes in the last poll.')
   await ui.unmount()
 })
+
+test('row actions draw their own glyph on every surface', async ($, on) => {
+  const choices = { host: 'devbox', tab: 'procs', range: 60, filter: 'all', sort: 'cpu' }
+  seedState(on, { snapshot: shaped(snapshot()), choices: shaped(choices) })
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    const kill = await ui.find({ key: 'proc-kill-devbox-4200' })
+    expect(kill?.text).toBe('✕')
+    expect(kill?.type).toBe('Button')
+    await ui.unmount()
+  }
+})

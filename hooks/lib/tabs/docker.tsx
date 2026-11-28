@@ -25,6 +25,7 @@ function containerAction(view: TabView, container: DockerContainer): Tree {
   return rowButton(view.ui, {
     key: `${name}-${container.id}`,
     glyph: name === 'docker-stop' ? 'square' : 'trash-2',
+    isDestructive: true,
     onPress: () => view.act.changeContainer(container, name),
   })
 }

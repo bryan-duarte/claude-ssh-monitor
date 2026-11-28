@@ -54,6 +54,7 @@ function deleteButton(view: TabView, worktree: WorktreeItem, hasAgent: boolean):
     key: `wt-delete-${worktree.absolute_path}`,
     glyph: 'trash-2',
     isDisabled: !canDelete,
+    isDestructive: true,
     onPress: () => view.act.removeWorktree(worktree),
   })
 }
