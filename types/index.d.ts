@@ -324,8 +324,6 @@ export type ConsoleChoices = {
   sort: ProcessSort
 }
 
-export type PortNotes = Record<string, string>
-
 export type ActionStatusTone = 'running' | 'ok' | 'failed'
 
 export type ActionStatus = { id: number; tone: ActionStatusTone; text: string; detail: string | null }
@@ -342,7 +340,6 @@ declare module 'claude-code' {
       docker: Shaped<DockerByHost>
       tunnels: Shaped<Tunnel[]>
       choices: Shaped<ConsoleChoices>
-      portNotes: PortNotes
       actionStatus: ActionStatus | null
       checkingPruneOn: string | null
       showAllWorktrees: boolean

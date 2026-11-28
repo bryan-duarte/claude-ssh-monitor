@@ -21,7 +21,6 @@ import {
   readHistory,
   readIsConsoleOpen,
   readIsKeyboardOn,
-  readPortNotes,
   readShowAllWorktrees,
   readSnapshot,
   readTunnels,
@@ -366,7 +365,6 @@ export function wireConsole(on: On): void {
           worktrees: worktreesByHost,
           docker: dockerByHost,
           tunnels: await readTunnels($),
-          portNotes: await readPortNotes($),
           checkingPruneOn: await readCheckingPruneOn($),
           showAllWorktrees: await readShowAllWorktrees($),
         }

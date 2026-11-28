@@ -8,7 +8,6 @@ import type {
   ConsoleChoices,
   DockerByHost,
   MonitorHistory,
-  PortNotes,
   Snapshot,
   Tunnel,
   WorktreesByHost,
@@ -26,7 +25,6 @@ const worktreesAtom = atom({ plugin: 'ssh-monitor', key: 'worktrees' } as const,
 const dockerAtom = atom({ plugin: 'ssh-monitor', key: 'docker' } as const, {}, { shape: SHAPE })
 const tunnelsAtom = atom({ plugin: 'ssh-monitor', key: 'tunnels' } as const, [], { shape: SHAPE })
 const choicesAtom = atom({ plugin: 'ssh-monitor', key: 'choices' } as const, DEFAULT_CHOICES, { shape: SHAPE })
-const portNotesAtom = atom({ plugin: 'ssh-monitor', key: 'portNotes' } as const, {})
 const actionStatusAtom = atom({ plugin: 'ssh-monitor', key: 'actionStatus' } as const, null)
 const checkingPruneOnAtom = atom({ plugin: 'ssh-monitor', key: 'checkingPruneOn' } as const, null)
 const showAllWorktreesAtom = atom({ plugin: 'ssh-monitor', key: 'showAllWorktrees' } as const, false)
@@ -113,14 +111,6 @@ export async function updateTunnels($: Engine, change: (current: Tunnel[]) => Tu
 
 export async function readChoices($: Engine): Promise<ConsoleChoices> {
   return read($, choicesAtom)
-}
-
-export async function readPortNotes($: Engine): Promise<PortNotes> {
-  return read($, portNotesAtom)
-}
-
-export async function updatePortNotes($: Engine, change: (current: PortNotes) => PortNotes): Promise<PortNotes> {
-  return update($, portNotesAtom, change)
 }
 
 export async function readActionStatus($: Engine): Promise<ActionStatus | null> {

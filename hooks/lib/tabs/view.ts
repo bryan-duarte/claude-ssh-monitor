@@ -6,7 +6,6 @@ import type {
   HostSnapshot,
   ListeningPort,
   MonitorHistory,
-  PortNotes,
   Snapshot,
   Tunnel,
   WorktreeFilter,
@@ -45,7 +44,6 @@ export type TabView = {
   worktrees: WorktreesByHost
   docker: DockerByHost
   tunnels: Tunnel[]
-  portNotes: PortNotes
   checkingPruneOn: string | null
   showAllWorktrees: boolean
 }
