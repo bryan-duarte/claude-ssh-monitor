@@ -3,6 +3,7 @@ import { atom, read, update } from 'claude-code'
 import { dockerSignature, splitDocker } from './docker'
 import { CHART_RANGE_SAMPLES, emptyHistory } from './history'
 import type {
+  ActionStatus,
   BackendFailure,
   ConsoleChoices,
   DockerByHost,
@@ -26,6 +27,7 @@ const dockerAtom = atom({ plugin: 'ssh-monitor', key: 'docker' } as const, {}, {
 const tunnelsAtom = atom({ plugin: 'ssh-monitor', key: 'tunnels' } as const, [], { shape: SHAPE })
 const choicesAtom = atom({ plugin: 'ssh-monitor', key: 'choices' } as const, DEFAULT_CHOICES, { shape: SHAPE })
 const portNotesAtom = atom({ plugin: 'ssh-monitor', key: 'portNotes' } as const, {})
+const actionStatusAtom = atom({ plugin: 'ssh-monitor', key: 'actionStatus' } as const, null)
 const checkingPruneOnAtom = atom({ plugin: 'ssh-monitor', key: 'checkingPruneOn' } as const, null)
 const showAllWorktreesAtom = atom({ plugin: 'ssh-monitor', key: 'showAllWorktrees' } as const, false)
 const isKeyboardOnAtom = atom({ plugin: 'ssh-monitor', key: 'isKeyboardOn' } as const, false)
@@ -119,6 +121,17 @@ export async function readPortNotes($: Engine): Promise<PortNotes> {
 
 export async function updatePortNotes($: Engine, change: (current: PortNotes) => PortNotes): Promise<PortNotes> {
   return update($, portNotesAtom, change)
+}
+
+export async function readActionStatus($: Engine): Promise<ActionStatus | null> {
+  return read($, actionStatusAtom)
+}
+
+export async function updateActionStatus(
+  $: Engine,
+  change: (current: ActionStatus | null) => ActionStatus | null,
+): Promise<ActionStatus | null> {
+  return update($, actionStatusAtom, change)
 }
 
 export async function readCheckingPruneOn($: Engine): Promise<string | null> {

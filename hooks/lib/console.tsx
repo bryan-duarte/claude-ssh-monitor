@@ -1,5 +1,6 @@
 import type { EngineInterface as Engine, On } from 'claude-code'
 import { dockerContainerPlan, killPlan, worktreeRemovePlan } from './action-dialogs'
+import { clearStatus } from './action-status'
 import { choosePortAction, confirmAndRun, previewPrune } from './actions'
 import { agentViews } from './agents'
 import { dockerOfHost } from './docker'
@@ -11,6 +12,7 @@ import type { ChartRange, ConsoleChoices, ConsoleTab, HostSnapshot, KeysMessage,
 import { CONSOLE_TABS, isRecord, PROCESS_SORTS, WORKTREE_FILTERS } from './schemas'
 import {
   choose,
+  readActionStatus,
   readCheckingPruneOn,
   readChoices,
   readClockKey,
@@ -33,6 +35,7 @@ import { isWide, type TabActions, type TabView } from './tabs/view'
 import { openPort, refreshTunnels, stopTunnel, togglePin } from './tunnels'
 import { uiIcon } from './ui/icons'
 import { hostNotesPanel, noticePanel, unreachablePanel, waitingPanel } from './ui/notices'
+import { statusLine } from './ui/status-line'
 import { forSurface, type Tree, type Ui, uiOf } from './ui/ui'
 import {
   AGENT_MARKER,
@@ -325,6 +328,7 @@ export function wireConsole(on: On): void {
     const failure = await readError($)
     const choices = await readChoices($)
     const isKeyboardOn = await readIsKeyboardOn($)
+    const actionStatus = await readActionStatus($)
     await readClockKey($)
     const host = shownHost(snapshot, choices)
     const bodyColumns = e.props.bodyColumns
@@ -380,6 +384,12 @@ export function wireConsole(on: On): void {
           <Box key="tab-toolbar" flexDirection="column">
             {tabToolbar}
             {divider(ui, 'toolbar-divider', bodyColumns)}
+          </Box>
+        ) : null}
+        {actionStatus ? (
+          <Box key="action-status-row" flexDirection="column">
+            {statusLine(ui, actionStatus, () => void clearStatus($, actionStatus.id))}
+            {divider(ui, 'action-status-divider', bodyColumns)}
           </Box>
         ) : null}
         <Box key="body" flexDirection="column" paddingX={1} rowGap={isTerminal(ui) ? TERMINAL_SECTION_GAP : DESKTOP_SECTION_GAP}>

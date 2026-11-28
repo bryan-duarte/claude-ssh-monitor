@@ -326,6 +326,10 @@ export type ConsoleChoices = {
 
 export type PortNotes = Record<string, string>
 
+export type ActionStatusTone = 'running' | 'ok' | 'failed'
+
+export type ActionStatus = { id: number; tone: ActionStatusTone; text: string; detail: string | null }
+
 export type KeysMessage = { type: 'focus' } | { type: 'key'; key: string }
 
 declare module 'claude-code' {
@@ -339,6 +343,7 @@ declare module 'claude-code' {
       tunnels: Shaped<Tunnel[]>
       choices: Shaped<ConsoleChoices>
       portNotes: PortNotes
+      actionStatus: ActionStatus | null
       checkingPruneOn: string | null
       showAllWorktrees: boolean
       isKeyboardOn: boolean

@@ -1,13 +1,13 @@
 import type { EngineInterface as Engine } from 'claude-code'
 import { type AskOption, type AskPlan, dockerPrunePlan, killPlan } from './action-dialogs'
 import { runAction } from './action-run'
+import { reportStatus, runWithStatus } from './action-status'
 import { BRAND } from './mod'
 import type { ActionResult, HostSnapshot, ListeningPort } from './schemas'
 import { readCheckingPruneOn, updateCheckingPruneOn } from './store'
 import { openPort, stopTunnel, togglePin } from './tunnels'
 
 const CANCEL_LABEL = 'Cancel'
-const FAILURE_TOAST_MS = 8000
 let isAsking = false
 
 async function ask($: Engine, plan: AskPlan, question: string, options: AskOption[]): Promise<AskOption | null> {
@@ -20,29 +20,24 @@ async function ask($: Engine, plan: AskPlan, question: string, options: AskOptio
   }
 }
 
-const failureText = (result: Extract<ActionResult, { ok: false }>): string =>
-  `${BRAND}: ${result.message}${result.detail ? ` ${result.detail}` : ''}`
+const runningText = (plan: AskPlan, option: AskOption): string => `${option.label} on ${plan.label}…`
 
-function toastResult($: Engine, result: ActionResult): void {
-  if (result.ok) {
-    $.ui.toast(`${BRAND}: ${result.message}`)
-    return
-  }
-  $.ui.toast(failureText(result), { timeoutMs: FAILURE_TOAST_MS })
+async function runOption($: Engine, plan: AskPlan, option: AskOption): Promise<ActionResult> {
+  const actionArguments = [...plan.args, ...option.flags]
+  return runWithStatus($, runningText(plan, option), () => runAction($, plan.name, plan.label, actionArguments))
 }
 
 async function runPlan($: Engine, plan: AskPlan): Promise<void> {
   const option = await ask($, plan, plan.question, plan.options)
   if (!option) return
-  const result = await runAction($, plan.name, plan.label, [...plan.args, ...option.flags])
+  const result = await runOption($, plan, option)
   const escalation = plan.escalation
   const canEscalate = !result.ok && escalation !== null && result.reason === escalation.reason
-  if (!canEscalate || result.ok) return toastResult($, result)
+  if (!canEscalate) return
   const forceOption: AskOption = { label: escalation.label, flags: [...option.flags, escalation.flag] }
   const escalationQuestion = [result.message, result.detail, `${escalation.label}?`].filter(Boolean).join('\n')
   const forced = await ask($, plan, escalationQuestion, [forceOption])
-  if (!forced) return
-  toastResult($, await runAction($, plan.name, plan.label, [...plan.args, ...forced.flags]))
+  if (forced) await runOption($, plan, forced)
 }
 
 export async function confirmAndRun($: Engine, plan: AskPlan): Promise<void> {
@@ -67,7 +62,7 @@ export async function previewPrune($: Engine, host: HostSnapshot): Promise<void>
     updateCheckingPruneOn($, () => null),
   )
   if (!preview.ok) {
-    $.ui.toast(`${BRAND}: Docker prune · ${preview.message}`, { timeoutMs: FAILURE_TOAST_MS })
+    await reportStatus($, { tone: 'failed', text: `Docker prune · ${preview.message}`, detail: preview.detail || null })
     return
   }
   const sizes = { imagesKib: numberOrZero(preview.data.images_kb), volumesKib: numberOrZero(preview.data.volumes_kb) }
