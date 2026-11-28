@@ -6,7 +6,6 @@ import type {
   HostSnapshot,
   ListeningPort,
   MonitorHistory,
-  PortNotes,
   Snapshot,
   Tunnel,
   WorktreeFilter,
@@ -25,7 +24,7 @@ export type TabActions = {
   togglePin: (port: ListeningPort) => void
   openPort: (port: ListeningPort) => void
   stopTunnel: (port: ListeningPort) => void
-  portMenu: (port: ListeningPort, hasTunnel: boolean) => void
+  portMenu: (port: ListeningPort | null) => void
   sortBy: (sort: ConsoleChoices['sort']) => void
   filterWorktrees: (filter: WorktreeFilter) => void
   showAllWorktrees: () => void
@@ -45,9 +44,11 @@ export type TabView = {
   worktrees: WorktreesByHost
   docker: DockerByHost
   tunnels: Tunnel[]
-  portNotes: PortNotes
+  openPortMenu: string | null
   checkingPruneOn: string | null
   showAllWorktrees: boolean
 }
+
+export const portKey = (label: string, port: number): string => `${label}:${port}`
 
 export const isWide = (bodyColumns: number): boolean => bodyColumns >= WIDE_BODY_COLUMNS

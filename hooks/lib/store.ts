@@ -3,11 +3,12 @@ import { atom, read, update } from 'claude-code'
 import { dockerSignature, splitDocker } from './docker'
 import { CHART_RANGE_SAMPLES, emptyHistory } from './history'
 import type {
+  ActionStatus,
   BackendFailure,
   ConsoleChoices,
   DockerByHost,
   MonitorHistory,
-  PortNotes,
+  PendingDialog,
   Snapshot,
   Tunnel,
   WorktreesByHost,
@@ -25,15 +26,15 @@ const worktreesAtom = atom({ plugin: 'ssh-monitor', key: 'worktrees' } as const,
 const dockerAtom = atom({ plugin: 'ssh-monitor', key: 'docker' } as const, {}, { shape: SHAPE })
 const tunnelsAtom = atom({ plugin: 'ssh-monitor', key: 'tunnels' } as const, [], { shape: SHAPE })
 const choicesAtom = atom({ plugin: 'ssh-monitor', key: 'choices' } as const, DEFAULT_CHOICES, { shape: SHAPE })
-const portNotesAtom = atom({ plugin: 'ssh-monitor', key: 'portNotes' } as const, {})
+const actionStatusAtom = atom({ plugin: 'ssh-monitor', key: 'actionStatus' } as const, null)
+const dialogAtom = atom({ plugin: 'ssh-monitor', key: 'dialog' } as const, null)
+const openPortMenuAtom = atom({ plugin: 'ssh-monitor', key: 'openPortMenu' } as const, null)
 const checkingPruneOnAtom = atom({ plugin: 'ssh-monitor', key: 'checkingPruneOn' } as const, null)
 const showAllWorktreesAtom = atom({ plugin: 'ssh-monitor', key: 'showAllWorktrees' } as const, false)
 const isKeyboardOnAtom = atom({ plugin: 'ssh-monitor', key: 'isKeyboardOn' } as const, false)
 const isConsoleOpenAtom = atom({ plugin: 'ssh-monitor', key: 'isConsoleOpen' } as const, false)
 const clockKeyAtom = atom({ plugin: 'ssh-monitor', key: 'clockKey' } as const, '')
-const seenAlertIdsAtom = atom({ plugin: 'ssh-monitor', key: 'seenAlertIds' } as const, [])
 const ownerIdAtom = atom({ plugin: 'ssh-monitor', key: 'ownerId' } as const, '')
-const startedAtAtom = atom({ plugin: 'ssh-monitor', key: 'startedAt' } as const, 0)
 
 const publishedSignatures = { worktrees: '', docker: '' }
 
@@ -52,7 +53,8 @@ export async function publish($: Engine, snapshot: Snapshot, history: MonitorHis
   }
   await update($, historyAtom, () => history)
   await update($, snapshotAtom, () => lightSnapshot)
-  await update($, errorAtom, () => null)
+  const hasPublishedError = (await read($, errorAtom)) !== null
+  if (hasPublishedError) await update($, errorAtom, () => null)
 }
 
 export async function publishError($: Engine, failure: BackendFailure): Promise<void> {
@@ -113,12 +115,34 @@ export async function readChoices($: Engine): Promise<ConsoleChoices> {
   return read($, choicesAtom)
 }
 
-export async function readPortNotes($: Engine): Promise<PortNotes> {
-  return read($, portNotesAtom)
+export async function readActionStatus($: Engine): Promise<ActionStatus | null> {
+  return read($, actionStatusAtom)
 }
 
-export async function updatePortNotes($: Engine, change: (current: PortNotes) => PortNotes): Promise<PortNotes> {
-  return update($, portNotesAtom, change)
+export async function updateActionStatus(
+  $: Engine,
+  change: (current: ActionStatus | null) => ActionStatus | null,
+): Promise<ActionStatus | null> {
+  return update($, actionStatusAtom, change)
+}
+
+export async function readDialog($: Engine): Promise<PendingDialog | null> {
+  return read($, dialogAtom)
+}
+
+export async function updateDialog(
+  $: Engine,
+  change: (current: PendingDialog | null) => PendingDialog | null,
+): Promise<PendingDialog | null> {
+  return update($, dialogAtom, change)
+}
+
+export async function readOpenPortMenu($: Engine): Promise<string | null> {
+  return read($, openPortMenuAtom)
+}
+
+export async function updateOpenPortMenu($: Engine, change: (current: string | null) => string | null): Promise<string | null> {
+  return update($, openPortMenuAtom, change)
 }
 
 export async function readCheckingPruneOn($: Engine): Promise<string | null> {
@@ -164,26 +188,10 @@ export async function updateClockKey($: Engine, change: (current: string) => str
   return update($, clockKeyAtom, change)
 }
 
-export async function readSeenAlertIds($: Engine): Promise<string[]> {
-  return read($, seenAlertIdsAtom)
-}
-
-export async function updateSeenAlertIds($: Engine, change: (current: string[]) => string[]): Promise<string[]> {
-  return update($, seenAlertIdsAtom, change)
-}
-
 export async function readOwnerId($: Engine): Promise<string> {
   return read($, ownerIdAtom)
 }
 
 export async function updateOwnerId($: Engine, change: (current: string) => string): Promise<string> {
   return update($, ownerIdAtom, change)
-}
-
-export async function readStartedAt($: Engine): Promise<number> {
-  return read($, startedAtAtom)
-}
-
-export async function updateStartedAt($: Engine, change: (current: number) => number): Promise<number> {
-  return update($, startedAtAtom, change)
 }

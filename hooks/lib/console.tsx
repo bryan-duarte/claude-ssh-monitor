@@ -1,16 +1,18 @@
 import type { EngineInterface as Engine, On } from 'claude-code'
 import { dockerContainerPlan, killPlan, worktreeRemovePlan } from './action-dialogs'
-import { choosePortAction, confirmAndRun, previewPrune } from './actions'
+import { clearStatus } from './action-status'
+import { confirmAndRun, previewPrune } from './actions'
 import { agentViews } from './agents'
 import { dockerOfHost } from './docker'
-import { hostHealth } from './health'
+import { activeAlertsOf, hostHealth } from './health'
 import { CHART_RANGE_SAMPLES, SECONDS_PER_SAMPLE } from './history'
 import { BRAND, CONSOLE_PANE } from './mod'
 import { TOKYO_NIGHT as c, healthColor } from './palette'
-import type { ChartRange, ConsoleChoices, ConsoleTab, HostSnapshot, KeysMessage, Snapshot } from './schemas'
+import type { ChartRange, ConsoleChoices, ConsoleTab, HostSnapshot, KeysMessage, ListeningPort, Snapshot } from './schemas'
 import { CONSOLE_TABS, isRecord, PROCESS_SORTS, WORKTREE_FILTERS } from './schemas'
 import {
   choose,
+  readActionStatus,
   readCheckingPruneOn,
   readChoices,
   readClockKey,
@@ -19,20 +21,22 @@ import {
   readHistory,
   readIsConsoleOpen,
   readIsKeyboardOn,
-  readPortNotes,
+  readOpenPortMenu,
   readShowAllWorktrees,
   readSnapshot,
   readTunnels,
   readWorktrees,
   updateIsConsoleOpen,
   updateIsKeyboardOn,
+  updateOpenPortMenu,
   updateShowAllWorktrees,
 } from './store'
 import { contentOfTab } from './tabs'
-import { isWide, type TabActions, type TabView } from './tabs/view'
+import { isWide, portKey, type TabActions, type TabView } from './tabs/view'
 import { openPort, refreshTunnels, stopTunnel, togglePin } from './tunnels'
 import { uiIcon } from './ui/icons'
-import { hostNotesPanel, noticePanel, unreachablePanel, waitingPanel } from './ui/notices'
+import { alertsPanel, hostNotesPanel, noticePanel, unreachablePanel, waitingPanel } from './ui/notices'
+import { statusLine } from './ui/status-line'
 import { forSurface, type Tree, type Ui, uiOf } from './ui/ui'
 import {
   AGENT_MARKER,
@@ -62,12 +66,14 @@ const RANGE_OPTIONS: ChoiceOption<ChartRange>[] = CHART_RANGE_SAMPLES.map(sample
 export async function toggleConsole($: Engine): Promise<void> {
   if (await readIsConsoleOpen($)) {
     await $.ui.close({ id: CONSOLE_PANE })
-    await updateIsConsoleOpen($, () => false)
-    await updateIsKeyboardOn($, () => false)
     return
   }
   const opened = await $.ui.open({ id: CONSOLE_PANE, title: BRAND, backgroundColor: c.background })
-  if (!opened.isPlaced) $.ui.toast(`${BRAND}: the console waits for room: ${opened.reason}`)
+  if (!opened.isPlaced) {
+    await $.ui.close({ id: CONSOLE_PANE })
+    $.ui.toast(`${BRAND}: the console did not open: ${opened.reason}`)
+    return
+  }
   await updateIsConsoleOpen($, () => true)
   void refreshTunnels($).catch(() => undefined)
 }
@@ -78,6 +84,17 @@ const shownHost = (snapshot: Snapshot | null, choices: ConsoleChoices): HostSnap
 async function selectHost($: Engine, label: string): Promise<void> {
   await choose($, { host: label, filter: 'all' })
   await updateShowAllWorktrees($, () => false)
+  await updateOpenPortMenu($, () => null)
+}
+
+async function selectTab($: Engine, tab: ConsoleTab): Promise<void> {
+  await choose($, { tab })
+  await updateOpenPortMenu($, () => null)
+}
+
+async function togglePortMenu($: Engine, host: HostSnapshot, port: ListeningPort | null): Promise<void> {
+  const key = port ? portKey(host.label, port.port) : null
+  await updateOpenPortMenu($, current => (current === key ? null : key))
 }
 
 async function onKey($: Engine, key: string): Promise<void> {
@@ -159,7 +176,7 @@ function hostControl($: Engine, ui: Ui, view: NavigationView): Tree {
 
 function viewControl($: Engine, ui: Ui, view: NavigationView): Tree {
   const tabs = viewOptions(view)
-  const onTab = (tab: ConsoleTab) => void choose($, { tab })
+  const onTab = (tab: ConsoleTab) => void selectTab($, tab)
   const hasRoomForTabs = isTerminal(ui) && tabColumns(tabs) <= view.bodyColumns - FRAME_PADDING_COLUMNS
   if (hasRoomForTabs) return tabStrip(ui, { key: 'console-tabs', options: tabs, selected: view.choices.tab, onSelect: onTab })
   return iconPicker(
@@ -235,7 +252,7 @@ function tabActions($: Engine, host: HostSnapshot): TabActions {
     togglePin: port => void togglePin($, host, port.port, port.pinned),
     openPort: port => void openPort($, host, port.port),
     stopTunnel: port => void stopTunnel($, host, port.port),
-    portMenu: (port, hasTunnel) => void choosePortAction($, host, port, hasTunnel),
+    portMenu: port => void togglePortMenu($, host, port),
     sortBy: sort => void choose($, { sort }),
     filterWorktrees: filter => {
       void choose($, { filter })
@@ -261,7 +278,7 @@ async function applyDropdownChoice($: Engine, element: string, value: string): P
     if (isOneOf(CHART_RANGE_SAMPLES, range)) await choose($, { range })
     return
   }
-  if (element === 'view-picker' && isOneOf(CONSOLE_TABS, value)) return choose($, { tab: value })
+  if (element === 'view-picker' && isOneOf(CONSOLE_TABS, value)) return selectTab($, value)
   if (element === 'sort' && isOneOf(PROCESS_SORTS, value)) return choose($, { sort: value })
   if (element === 'host-picker') {
     const hosts = (await readSnapshot($))?.hosts ?? []
@@ -278,7 +295,7 @@ const isKeysMessage = (data: unknown): data is KeysMessage =>
   isRecord(data) && (data.type === 'focus' || (data.type === 'key' && typeof data.key === 'string'))
 
 export async function startConsole($: Engine): Promise<void> {
-  await $.command.register({ name: 'ssh-monitor', description: 'Show or hide the SSH host monitor' })
+  await $.command.register({ name: 'ssh-monitor', description: 'Show or hide the SSH host monitor', immediate: true })
   const isConsoleOpen = (await $.ui.panes()).some(pane => pane.id === CONSOLE_PANE)
   await updateIsConsoleOpen($, () => isConsoleOpen)
   await updateIsKeyboardOn($, () => false)
@@ -287,15 +304,13 @@ export async function startConsole($: Engine): Promise<void> {
 export function wireConsole(on: On): void {
   on('command.run', { command: 'ssh-monitor' }, async $ => {
     await toggleConsole($)
-    const isOpen = await readIsConsoleOpen($)
-    return { text: isOpen ? `${BRAND} console opened.` : `${BRAND} console closed.`, isTextDisplayOnly: true }
+    return {}
   })
 
-  on('ui.close', async ($, e, next) => {
-    if (e.id === CONSOLE_PANE) {
-      await updateIsConsoleOpen($, () => false)
-      await updateIsKeyboardOn($, () => false)
-    }
+  on('ui.close', { id: CONSOLE_PANE }, async ($, e, next) => {
+    await updateIsConsoleOpen($, () => false)
+    await updateIsKeyboardOn($, () => false)
+    await updateOpenPortMenu($, () => null)
     return next(e)
   })
 
@@ -325,6 +340,7 @@ export function wireConsole(on: On): void {
     const failure = await readError($)
     const choices = await readChoices($)
     const isKeyboardOn = await readIsKeyboardOn($)
+    const actionStatus = await readActionStatus($)
     await readClockKey($)
     const host = shownHost(snapshot, choices)
     const bodyColumns = e.props.bodyColumns
@@ -342,12 +358,13 @@ export function wireConsole(on: On): void {
     const body: Tree[] = [noticePanel(ui, snapshot, failure)]
     let tabToolbar: Tree = null
     if (snapshot && host) {
+      const history = await readHistory($)
+      body.push(alertsPanel(ui, host, activeAlertsOf(history, host.label)))
       const isPending = host.state === 'pending'
       if (isPending) body.push(waitingPanel(ui, host, hostNumber))
       if (!isPending && host.state !== 'ok') body.push(unreachablePanel(ui, host, hostNumber, snapshot.settings))
       if (!isPending && host.problems.length > 0) body.push(hostNotesPanel(ui, host))
       if (!isPending) {
-        const history = await readHistory($)
         const view: TabView = {
           act: tabActions($, host),
           ui,
@@ -362,7 +379,7 @@ export function wireConsole(on: On): void {
           worktrees: worktreesByHost,
           docker: dockerByHost,
           tunnels: await readTunnels($),
-          portNotes: await readPortNotes($),
+          openPortMenu: await readOpenPortMenu($),
           checkingPruneOn: await readCheckingPruneOn($),
           showAllWorktrees: await readShowAllWorktrees($),
         }
@@ -380,6 +397,12 @@ export function wireConsole(on: On): void {
           <Box key="tab-toolbar" flexDirection="column">
             {tabToolbar}
             {divider(ui, 'toolbar-divider', bodyColumns)}
+          </Box>
+        ) : null}
+        {actionStatus ? (
+          <Box key="action-status-row" flexDirection="column">
+            {statusLine(ui, actionStatus, () => void clearStatus($, actionStatus.id))}
+            {divider(ui, 'action-status-divider', bodyColumns)}
           </Box>
         ) : null}
         <Box key="body" flexDirection="column" paddingX={1} rowGap={isTerminal(ui) ? TERMINAL_SECTION_GAP : DESKTOP_SECTION_GAP}>

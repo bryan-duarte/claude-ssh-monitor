@@ -1,9 +1,17 @@
-import { backendGuidance, configProblemLine, downForText, hostFailureGuidance, hostProblemGuidance } from '../failure-guidance'
+import {
+  backendGuidance,
+  configProblemLine,
+  downForText,
+  guidanceLines,
+  hostFailureGuidance,
+  hostProblemGuidance,
+  nextStepLine,
+} from '../failure-guidance'
 import { ageSince } from '../format'
 import { isPollLate } from '../health'
 import { nowInSeconds } from '../mod'
 import { TOKYO_NIGHT as c } from '../palette'
-import type { BackendFailure, HostSnapshot, MonitorSettings, Snapshot } from '../schemas'
+import type { BackendFailure, HostSnapshot, MonitorSettings, SharedAlert, Snapshot } from '../schemas'
 import type { Tree, Ui } from './ui'
 import { hostTitle, panel, panelTitle } from './widgets'
 
@@ -17,11 +25,8 @@ function lateLine(snapshot: Snapshot): string | null {
 }
 
 function bannerOf(snapshot: Snapshot | null, failure: BackendFailure | null): Banner | null {
-  if (failure) {
-    const { summary, nextStep } = backendGuidance(failure)
-    return { color: c.red, lines: [summary, ...(failure.detail ? [failure.detail] : []), `Next: ${nextStep}`] }
-  }
-  if (!snapshot) return { color: c.yellow, lines: ['Waiting for the first poll of your hosts.'] }
+  if (failure) return { color: c.red, lines: guidanceLines(backendGuidance(failure), failure.detail || null) }
+  if (!snapshot) return null
   const problemLines = snapshot.problems.map(problem => configProblemLine(problem, snapshot.settings))
   const latePollLine = lateLine(snapshot)
   const warningLines = [...(latePollLine ? [latePollLine] : []), ...problemLines]
@@ -32,9 +37,11 @@ function bannerOf(snapshot: Snapshot | null, failure: BackendFailure | null): Ba
 }
 
 export function noticePanel(ui: Ui, snapshot: Snapshot | null, failure: BackendFailure | null): Tree {
+  const { Text } = ui.el
+  const isFirstPoll = !snapshot && !failure
+  if (isFirstPoll) return <Text color={c.comment}>Waiting for the first poll of your hosts…</Text>
   const banner = bannerOf(snapshot, failure)
   if (!banner) return null
-  const { Text } = ui.el
   return panel(ui, {
     key: 'notice',
     title: panelTitle(ui, 'triangle-alert', 'notice', banner.color),
@@ -47,16 +54,16 @@ export function unreachablePanel(ui: Ui, host: HostSnapshot, hostNumber: number,
   const { Text } = ui.el
   const isLoginRefused = host.state === 'auth'
   const color = isLoginRefused ? c.yellow : c.red
-  const { summary, nextStep } = hostFailureGuidance(host, settings)
+  const guidance = hostFailureGuidance(host, settings)
   return panel(ui, {
     key: `state-${host.label}`,
     title: hostTitle(ui, host.label, hostNumber, color),
     rightTitle: <Text color={color}>{`${isLoginRefused ? 'login needed' : 'down'}${downForText(host)}`}</Text>,
     borderColor: color,
     children: [
-      <Text color={color}>{`✕ ${summary}`}</Text>,
+      <Text color={color}>{`✕ ${guidance.summary}`}</Text>,
       host.detail ? <Text color={c.comment}>{`ssh: ${host.detail}`}</Text> : null,
-      <Text color={c.foregroundDark}>{`Next: ${nextStep}`}</Text>,
+      <Text color={c.foregroundDark}>{nextStepLine(guidance)}</Text>,
       <Text color={c.comment}>{`Values below are from ${ageSince(host.updated_at)}.`}</Text>,
     ],
   })
@@ -64,7 +71,7 @@ export function unreachablePanel(ui: Ui, host: HostSnapshot, hostNumber: number,
 
 export function hostNotesPanel(ui: Ui, host: HostSnapshot): Tree {
   const { Text } = ui.el
-  const lines = host.problems.map(hostProblemGuidance).map(({ summary, nextStep }) => `${summary} ${nextStep}`)
+  const lines = host.problems.map(hostProblemGuidance).map(guidance => guidanceLines(guidance, null).join(' '))
   return panel(ui, {
     key: `notes-${host.label}`,
     title: panelTitle(ui, 'triangle-alert', 'host notes', c.yellow),
@@ -78,6 +85,28 @@ export function waitingPanel(ui: Ui, host: HostSnapshot, hostNumber: number): Tr
   return panel(ui, {
     key: `state-${host.label}`,
     title: hostTitle(ui, host.label, hostNumber, c.blue),
-    children: [<Text color={c.comment}>… waiting for the first poll</Text>],
+    children: [<Text color={c.comment}>Waiting for the first poll…</Text>],
+  })
+}
+
+function alertLine(alert: SharedAlert): string {
+  const since = ageSince(alert.at)
+  if (alert.kind === 'port_down') return `:${alert.port} is down · the pinned port stopped listening · ${since}`
+  const usage = `cpu ${alert.cpu_pct ?? '?'}% · mem ${alert.mem_pct ?? '?'}%`
+  return `${alert.label} is hot · ${usage} · top: ${alert.top_process || '?'} · ${since}`
+}
+
+export function alertsPanel(ui: Ui, host: HostSnapshot, alerts: SharedAlert[]): Tree {
+  if (alerts.length === 0) return null
+  const { Text } = ui.el
+  return panel(ui, {
+    key: `alerts-${host.label}`,
+    title: panelTitle(ui, 'triangle-alert', 'alerts', c.red),
+    borderColor: c.red,
+    children: alerts.map(alert => (
+      <Text key={`alert-${alert.id}`} color={c.red}>
+        {alertLine(alert)}
+      </Text>
+    )),
   })
 }

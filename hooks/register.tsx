@@ -1,4 +1,5 @@
 import type { Register } from 'claude-code'
+import { wireDialog } from './lib/action-dialog'
 import { wireBand } from './lib/band'
 import { startConsole, wireConsole } from './lib/console'
 import { registerModelTool, wireModelTool } from './lib/model-tool'
@@ -20,5 +21,6 @@ export const register: Register = on => {
   wireSessionState(on)
   wireBand(on)
   wireConsole(on)
+  wireDialog(on)
   wireModelTool(on)
 }

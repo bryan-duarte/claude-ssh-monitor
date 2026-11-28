@@ -11,6 +11,8 @@ const BYTES_PER_KIB = 1024
 const BYTES_PER_MIB = 1048576
 const BYTES_PER_GIB = 1073741824
 const RATE_DECIMALS_BELOW = 100
+const PERCENT_TEXT_COLUMNS = 4
+const AGE_TEXT_COLUMNS = 3
 
 const isKnown = (candidate: number | null | undefined): candidate is number =>
   typeof candidate === 'number' && Number.isFinite(candidate)
@@ -28,6 +30,9 @@ export const ageOrUnknown = (seconds: number | null): string => (isKnown(seconds
 
 export const ageSince = (epochSeconds: number | null, now: number = nowInSeconds()): string =>
   isKnown(epochSeconds) ? `${age(Math.max(0, now - epochSeconds))} ago` : 'never'
+
+export const fixedAgeSince = (epochSeconds: number | null, now: number = nowInSeconds()): string =>
+  isKnown(epochSeconds) ? `${age(Math.max(0, now - epochSeconds)).padStart(AGE_TEXT_COLUMNS)} ago` : 'never'
 
 export function daysSince(epochSeconds: number | null, now: number = nowInSeconds()): number | null {
   const hasTime = isKnown(epochSeconds) && epochSeconds > 0
@@ -63,6 +68,8 @@ export function byteRate(bytesPerSecond: number | null): string {
 }
 
 export const percentText = (percent: number | null): string => (isKnown(percent) ? `${Math.round(percent)}%` : '?')
+
+export const fixedPercentText = (percent: number | null): string => percentText(percent).padStart(PERCENT_TEXT_COLUMNS)
 
 export const hostNameOfTarget = (sshTarget: string): string =>
   sshTarget

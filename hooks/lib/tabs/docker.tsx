@@ -1,6 +1,6 @@
 import { dockerOfHost, isRunningContainer, sortedContainers } from '../docker'
-import { measureGuidance } from '../failure-guidance'
-import { age, ageSince, storageSize } from '../format'
+import { guidanceLines, measureGuidance } from '../failure-guidance'
+import { age, ageSince, fixedAgeSince, storageSize } from '../format'
 import { TOKYO_NIGHT as c } from '../palette'
 import type { DockerContainer, HostDocker } from '../schemas'
 import type { Tree } from '../ui/ui'
@@ -25,6 +25,7 @@ function containerAction(view: TabView, container: DockerContainer): Tree {
   return rowButton(view.ui, {
     key: `${name}-${container.id}`,
     glyph: name === 'docker-stop' ? 'square' : 'trash-2',
+    isDestructive: true,
     onPress: () => view.act.changeContainer(container, name),
   })
 }
@@ -74,10 +75,10 @@ function storageLine(docker: HostDocker): string {
 }
 
 function failedMeasureMessage(view: TabView, docker: HostDocker): string {
-  const { summary, nextStep } = docker.reason
+  const guidance = docker.reason
     ? measureGuidance('Docker', docker, view.host, view.snapshot.settings)
     : { summary: 'Docker did not answer.', nextStep: 'Check that the Docker daemon runs on the host.' }
-  return `${summary}${docker.error ? ` (${docker.error})` : ''} Next: ${nextStep}`
+  return guidanceLines(guidance, docker.error ? `(${docker.error})` : null).join(' ')
 }
 
 function stateNotice(view: TabView, docker: HostDocker): Notice | null {
@@ -125,7 +126,7 @@ export function dockerToolbar(view: TabView): Tree {
 }
 
 export function dockerPanel(view: TabView): Tree {
-  const { ui, host, snapshot } = view
+  const { ui, host } = view
   const { Text } = ui.el
   const docker = dockerOfHost(view.docker, host)
   const notice = stateNotice(view, docker)
@@ -152,18 +153,11 @@ export function dockerPanel(view: TabView): Tree {
     rightTitle: (
       <Text color={c.comment}>
         {isTerminal(ui)
-          ? ageSince(docker.measured_at)
-          : `${docker.containers.filter(isRunningContainer).length} running of ${docker.containers.length} · measured ${ageSince(docker.measured_at)}`}
+          ? fixedAgeSince(docker.measured_at)
+          : `${docker.containers.filter(isRunningContainer).length} running of ${docker.containers.length} · measured ${fixedAgeSince(docker.measured_at)}`}
       </Text>
     ),
     actions: isTerminal(ui) ? undefined : pruneButton(view, docker),
-    children: [
-      statusLine,
-      ...containers,
-      <Text color={c.comment}>{storageLine(docker)}</Text>,
-      <Text
-        color={c.comment}
-      >{`measured ${ageSince(docker.measured_at)} · every ${age(snapshot.settings.docker_interval)}`}</Text>,
-    ],
+    children: [statusLine, ...containers, <Text color={c.comment}>{storageLine(docker)}</Text>],
   })
 }

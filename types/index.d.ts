@@ -280,6 +280,24 @@ export type ActionFailureReason =
   | 'port_busy'
   | 'ssh_failed'
 
+export type AskOption = { label: string; flags: string[] }
+
+export type DialogLine = { text: string; isWarning: boolean }
+
+export type AskEscalation = { reason: ActionFailureReason; label: string; flag: string }
+
+export type AskPlan = {
+  header: string
+  lines: DialogLine[]
+  name: ActionName
+  label: string
+  args: string[]
+  options: AskOption[]
+  escalation: AskEscalation | null
+}
+
+export type PendingDialog = { plan: AskPlan; lines: DialogLine[]; options: AskOption[] }
+
 export type ActionResult =
   | { ok: true; message: string; data: Record<string, unknown> }
   | { ok: false; reason: ActionFailureReason; message: string; detail: string }
@@ -324,7 +342,9 @@ export type ConsoleChoices = {
   sort: ProcessSort
 }
 
-export type PortNotes = Record<string, string>
+export type ActionStatusTone = 'running' | 'ok' | 'failed'
+
+export type ActionStatus = { id: number; tone: ActionStatusTone; text: string; detail: string | null }
 
 export type KeysMessage = { type: 'focus' } | { type: 'key'; key: string }
 
@@ -338,15 +358,15 @@ declare module 'claude-code' {
       docker: Shaped<DockerByHost>
       tunnels: Shaped<Tunnel[]>
       choices: Shaped<ConsoleChoices>
-      portNotes: PortNotes
+      actionStatus: ActionStatus | null
+      dialog: PendingDialog | null
+      openPortMenu: string | null
       checkingPruneOn: string | null
       showAllWorktrees: boolean
       isKeyboardOn: boolean
       isConsoleOpen: boolean
       clockKey: string
-      seenAlertIds: string[]
       ownerId: string
-      startedAt: number
     }
   }
 }

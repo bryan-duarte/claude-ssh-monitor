@@ -1,11 +1,11 @@
 import { homeRelative } from '../format'
 import { TOKYO_NIGHT as c, mixColors } from '../palette'
 import type { AgentProcess, ListeningPort, Tunnel } from '../schemas'
-import { OPENING_TUNNEL_NOTE, portNoteKey, tunnelOfPort } from '../tunnels'
+import { tunnelOfPort } from '../tunnels'
 import { agentIcon, agentLabel, programLabel } from '../ui/icons'
 import type { Tree } from '../ui/ui'
-import { fixedCell, growCell, isTerminal, killButton, panel, panelTitle, rowButton } from '../ui/widgets'
-import type { TabView } from './view'
+import { fixedCell, growCell, isTerminal, killButton, panel, panelTitle, rowButton, textButton } from '../ui/widgets'
+import { portKey, type TabView } from './view'
 
 const FIRST_KILLABLE_PID = 2
 const DOWN_ROW_TINT = 0.12
@@ -20,7 +20,7 @@ const COLUMNS = {
   narrow: { process: 13, agent: 2 },
 } as const
 
-type PortRowContext = { view: TabView; tunnel: Tunnel | null; note: string }
+type PortRowContext = { view: TabView; tunnel: Tunnel | null }
 
 const agentProcessWithPid = (view: TabView, pid: number | null): AgentProcess | null =>
   pid === null ? null : (view.agents.find(({ process }) => process.pid === pid)?.process ?? null)
@@ -31,8 +31,6 @@ const portOrder = (first: ListeningPort, second: ListeningPort): number =>
   first.port - second.port
 
 const isDown = (port: ListeningPort): boolean => port.pinned && !port.listening
-
-const isFailureNote = (note: string): boolean => Boolean(note) && note !== OPENING_TUNNEL_NOTE
 
 const columnsOf = (view: TabView) => (view.isWide ? COLUMNS.wide : COLUMNS.narrow)
 
@@ -74,7 +72,7 @@ function stopTunnelButton(view: TabView, port: ListeningPort): Tree {
 }
 
 function openCell(context: PortRowContext, port: ListeningPort): Tree {
-  const { view, tunnel, note } = context
+  const { view, tunnel } = context
   const { Box, Text } = view.ui.el
   const key = `port-open-${view.host.label}-${port.port}`
   const onOpen = () => view.act.openPort(port)
@@ -88,19 +86,7 @@ function openCell(context: PortRowContext, port: ListeningPort): Tree {
       </Box>
     )
   }
-  const isOpening = note === OPENING_TUNNEL_NOTE
-  return (
-    <Box width={COLUMNS.open} flexShrink={0} justifyContent="flex-end" columnGap={1}>
-      {isOpening ? <Text color={c.comment}>opening…</Text> : null}
-      {rowButton(view.ui, {
-        key,
-        glyph: 'external-link',
-        color: isFailureNote(note) ? c.red : c.dim,
-        isDisabled: isOpening,
-        onPress: onOpen,
-      })}
-    </Box>
-  )
+  return fixedCell(view.ui, COLUMNS.open, rowButton(view.ui, { key, glyph: 'external-link', onPress: onOpen }), true)
 }
 
 function killCell(view: TabView, port: ListeningPort): Tree {
@@ -119,6 +105,7 @@ function compactPortRow(view: TabView, port: ListeningPort, context: PortRowCont
   const owner = agentProcessWithPid(view, port.agent_pid)
   const portColor = isDown(port) ? c.red : context.tunnel ? c.green : port.pinned ? c.blue : c.cyan
   const portText = `${context.tunnel ? '↗' : ':'}${port.port}${port.pinned ? ` ${PIN_MARK}` : ''}`
+  const isMenuOpen = view.openPortMenu === portKey(host.label, port.port)
   return (
     <Box key={`port-${host.label}-${port.port}`} flexDirection="column">
       <Box columnGap={1} alignItems="center">
@@ -131,12 +118,63 @@ function compactPortRow(view: TabView, port: ListeningPort, context: PortRowCont
           rowButton(ui, {
             key: `port-menu-${host.label}-${port.port}`,
             glyph: 'more',
-            onPress: () => view.act.portMenu(port, context.tunnel !== null),
+            color: isMenuOpen ? c.blue : undefined,
+            onPress: () => view.act.portMenu(port),
           }),
           true,
         )}
       </Box>
-      {isFailureNote(context.note) ? <Text color={c.red}>{`  ${context.note}`}</Text> : null}
+      {isMenuOpen ? portActionRow(view, port, context.tunnel !== null) : null}
+    </Box>
+  )
+}
+
+function portActionRow(view: TabView, port: ListeningPort, hasTunnel: boolean): Tree {
+  const { ui, host } = view
+  const { Box } = ui.el
+  const key = (action: string): string => `port-${action}-${host.label}-${port.port}`
+  const closeThen = (action: () => void) => () => {
+    view.act.portMenu(null)
+    action()
+  }
+  const { pid } = port
+  const canKill = port.listening && pid !== null && pid >= FIRST_KILLABLE_PID
+  return (
+    <Box key={key('actions')} columnGap={2} paddingLeft={2} flexWrap="wrap">
+      {port.listening
+        ? textButton(
+            ui,
+            key('open'),
+            '↗ open',
+            c.green,
+            closeThen(() => view.act.openPort(port)),
+          )
+        : null}
+      {hasTunnel
+        ? textButton(
+            ui,
+            key('stop'),
+            '■ stop tunnel',
+            c.yellow,
+            closeThen(() => view.act.stopTunnel(port)),
+          )
+        : null}
+      {textButton(
+        ui,
+        key('pin'),
+        port.pinned ? '◆ unpin' : '◆ pin',
+        c.blue,
+        closeThen(() => view.act.togglePin(port)),
+      )}
+      {canKill
+        ? textButton(
+            ui,
+            key('kill'),
+            '✕ kill',
+            c.red,
+            closeThen(() => view.act.kill(pid)),
+          )
+        : null}
     </Box>
   )
 }
@@ -155,7 +193,6 @@ function portRow(view: TabView, port: ListeningPort): Tree {
   const context: PortRowContext = {
     view,
     tunnel: tunnelOfPort(view.tunnels, host.label, port.port),
-    note: view.portNotes[portNoteKey(host.label, port.port)] ?? '',
   }
   if (isCompact(view)) return compactPortRow(view, port, context)
   const rowBackground = isDown(port) ? mixColors(c.background, c.red, DOWN_ROW_TINT) : undefined
@@ -174,7 +211,6 @@ function portRow(view: TabView, port: ListeningPort): Tree {
         {openCell(context, port)}
         {killCell(view, port)}
       </Box>
-      {isFailureNote(context.note) ? <Text color={c.red}>{`  ${context.note}`}</Text> : null}
     </Box>
   )
 }

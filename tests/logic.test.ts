@@ -1,8 +1,9 @@
 import { expect, test } from 'claude-code/testing'
-import { killPlan, worktreeRemovePlan } from '../hooks/lib/action-dialogs'
+import { dialogOf, escalationOf, killPlan, worktreeRemovePlan } from '../hooks/lib/action-dialogs'
 import { markOf } from '../hooks/lib/agent-marks'
 import { agentViews } from '../hooks/lib/agents'
-import { isStale, percentLevel } from '../hooks/lib/health'
+import { fixedAgeSince, fixedPercentText } from '../hooks/lib/format'
+import { activeAlertsOf, isStale, percentLevel } from '../hooks/lib/health'
 import { emptyHistory, nextHistory } from '../hooks/lib/history'
 import { isLeaseFree } from '../hooks/lib/lease'
 import { GRADIENTS, gradientAt } from '../hooks/lib/palette'
@@ -75,6 +76,23 @@ test('history adds swap and shares each alert once', () => {
   expect(second.alerts[0]?.id).toBe('1000:hot:devbox:')
 })
 
+test('a host alert stays active only inside the history window', () => {
+  const alert = { kind: 'hot' as const, label: 'devbox', cpu_pct: 95, mem_pct: 40, top_process: 'node', port: null }
+  const history = nextHistory(emptyHistory(), snapshot({ generated_at: 1000, alerts: [alert] }), 1000)
+  expect(activeAlertsOf(history, 'devbox', 1300).length).toBe(1)
+  expect(activeAlertsOf(history, 'other', 1300).length).toBe(0)
+  expect(activeAlertsOf(history, 'devbox', 1700).length).toBe(0)
+})
+
+test('band percents and panel ages keep one width', () => {
+  expect(fixedPercentText(9)).toBe('  9%')
+  expect(fixedPercentText(100)).toBe('100%')
+  expect(fixedPercentText(null)).toBe('   ?')
+  expect(fixedAgeSince(995, 1000)).toBe(' 5s ago')
+  expect(fixedAgeSince(400, 1000)).toBe('10m ago')
+  expect(fixedAgeSince(null, 1000)).toBe('never')
+})
+
 test('the stale chip counts old worktrees without agents', () => {
   const now = Math.floor(Date.now() / 1000)
   const items = [
@@ -118,14 +136,28 @@ test('the desktop chart stays under the Svg source limit', () => {
   expect(chart.source.length < SVG_SOURCE_LIMIT).toBe(true)
 })
 
-test('dialog plans keep 2 to 4 options with Cancel and short headers', () => {
+test('dialog plans keep 1 to 3 options, short headers and a warning line for lost changes', () => {
   const host = hostSnapshot()
-  const plans = [killPlan(host, 4100), worktreeRemovePlan(host, worktreeItem({ changed_files: 3 }))]
-  for (const plan of plans) {
+  const dirtyRemove = worktreeRemovePlan(host, worktreeItem({ changed_files: 3 }))
+  for (const plan of [killPlan(host, 4100), dirtyRemove]) {
     expect(plan.header.length <= 12).toBe(true)
-    expect(plan.options.length + 1 >= 2 && plan.options.length + 1 <= 4).toBe(true)
+    expect(plan.options.length >= 1 && plan.options.length <= 3).toBe(true)
+    expect(plan.lines.length > 0).toBe(true)
   }
-  expect(worktreeRemovePlan(host, worktreeItem({ changed_files: 3 })).args).toEqual(['/home/dev/code/shop', '--force'])
+  expect(dirtyRemove.args).toEqual(['/home/dev/code/shop', '--force'])
+  expect(dirtyRemove.lines.filter(line => line.isWarning).length).toBe(1)
+})
+
+test('only a still_running kill offers a force kill dialog', () => {
+  const dialog = dialogOf(killPlan(hostSnapshot(), 4100))
+  const [kill] = dialog.options
+  if (!kill) throw new Error('the kill plan has no option')
+  const survivor = { ok: false, reason: 'still_running', message: 'pid 4100 still runs.', detail: '' } as const
+  const forced = escalationOf(dialog, kill, survivor)
+  expect(forced?.options).toEqual([{ label: 'Force kill', flags: ['--force'] }])
+  expect(forced?.lines).toEqual([{ text: 'pid 4100 still runs.', isWarning: false }])
+  expect(escalationOf(dialog, kill, { ok: true, message: 'Killed.', data: {} })).toBeNull()
+  expect(escalationOf(dialog, kill, { ...survivor, reason: 'not_owner' })).toBeNull()
 })
 
 test('a fresh lease of another session or an unreadable file is not free', () => {

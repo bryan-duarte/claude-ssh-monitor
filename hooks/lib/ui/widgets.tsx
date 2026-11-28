@@ -15,7 +15,6 @@ export const ROW_LABEL_COLUMNS = 8
 export const AGENT_MARKER = '●'
 export const SEPARATOR = '│'
 export const TITLE_SIZE = 'footnote'
-const ROW_ACTION_MARK = '›'
 
 export const isTerminal = (ui: Ui): boolean => ui.surface === 'terminal'
 
@@ -37,7 +36,7 @@ export function meter(
   percent: number | null,
   cellCount: number,
   gradient: Gradient,
-  emptyColor: string = c.highlight,
+  emptyColor: string = c.terminalBlack,
 ): Tree {
   const { Box, Text } = ui.el
   const filledCells = filledCellCount(percent, cellCount)
@@ -338,28 +337,23 @@ type RowButtonProps = {
   glyph: UiGlyphName
   color?: string
   isDisabled?: boolean
+  isDestructive?: boolean
   onPress: () => void
 }
 
 export function rowButton(ui: Ui, props: RowButtonProps): Tree {
   const { Button, Text } = ui.el
-  if (!isTerminal(ui)) {
-    if (props.isDisabled) return null
-    return (
-      <Button key={props.key} plain onPress={props.onPress}>
-        <Text>{ROW_ACTION_MARK}</Text>
-      </Button>
-    )
-  }
   if (props.isDisabled) return <Text color={c.terminalBlack}>{uiGlyph(props.glyph)}</Text>
+  const hover = props.isDestructive ? { scope: props.key, color: c.red } : undefined
   return (
-    <Button key={props.key} plain onPress={props.onPress}>
+    <Button key={props.key} plain hover={hover} onPress={props.onPress}>
       <Text color={props.color ?? c.dim}>{uiGlyph(props.glyph)}</Text>
     </Button>
   )
 }
 
-export const killButton = (ui: Ui, key: string, onPress: () => void): Tree => rowButton(ui, { key, glyph: 'square-x', onPress })
+export const killButton = (ui: Ui, key: string, onPress: () => void): Tree =>
+  rowButton(ui, { key, glyph: 'square-x', isDestructive: true, onPress })
 
 export function textButton(ui: Ui, key: string, label: string, color: string, onPress: () => void): Tree {
   const { Button, Text } = ui.el

@@ -1,5 +1,5 @@
-import { measureGuidance } from '../failure-guidance'
-import { age, ageSince, compactSize, daysSince, storageSize } from '../format'
+import { guidanceLines, measureGuidance } from '../failure-guidance'
+import { age, compactSize, daysSince, fixedAgeSince, storageSize } from '../format'
 import { TOKYO_NIGHT as c, GRADIENTS, gradientAt, mixColors } from '../palette'
 import type { HostWorktrees, WorktreeFilter, WorktreeItem } from '../schemas'
 import { WORKTREE_FILTERS } from '../schemas'
@@ -54,6 +54,7 @@ function deleteButton(view: TabView, worktree: WorktreeItem, hasAgent: boolean):
     key: `wt-delete-${worktree.absolute_path}`,
     glyph: 'trash-2',
     isDisabled: !canDelete,
+    isDestructive: true,
     onPress: () => view.act.removeWorktree(worktree),
   })
 }
@@ -156,10 +157,10 @@ function measureNote(view: TabView, worktrees: HostWorktrees): Tree {
   const { Text } = view.ui.el
   const hasProblem = worktrees.state === 'failed' || Boolean(worktrees.reason)
   if (!hasProblem) return null
-  const { summary, nextStep } = measureGuidance('worktree', worktrees, view.host, view.snapshot.settings)
+  const guidance = measureGuidance('worktree', worktrees, view.host, view.snapshot.settings)
   const color = worktrees.state === 'failed' ? c.red : c.yellow
-  const detail = worktrees.state === 'failed' && worktrees.error ? ` (${worktrees.error})` : ''
-  return <Text color={color}>{`${summary}${detail} Next: ${nextStep}`}</Text>
+  const detail = worktrees.state === 'failed' && worktrees.error ? `(${worktrees.error})` : null
+  return <Text color={color}>{guidanceLines(guidance, detail).join(' ')}</Text>
 }
 
 function worktreesTitle(view: TabView, totalKib: number | null): Tree {
@@ -182,24 +183,19 @@ export function worktreesPanel(view: TabView): Tree {
   }
   const facts = worktreeFacts(worktrees.items, view.agents)
   const shownWorktrees = worktrees.items.filter(worktree => facts.flagsOfWorktree.get(worktree)?.filters.has(view.choices.filter))
-  const measuredText = `${shownWorktrees.length} of ${worktrees.items.length} worktrees · measured ${ageSince(worktrees.measured_at)} · every ${age(settings.worktree_interval)}`
   return panel(ui, {
     key: `worktrees-${host.label}`,
     title: worktreesTitle(view, worktrees.total_kb),
     rightTitle: isTerminal(ui) ? (
-      <Text color={c.comment}>{ageSince(worktrees.measured_at)}</Text>
+      <Text color={c.comment}>{fixedAgeSince(worktrees.measured_at)}</Text>
     ) : (
       <Text>
         <Text color={c.comment}>reclaimable </Text>
         <Text color={c.orange}>{storageSize(facts.reclaimableKib)}</Text>
-        <Text color={c.comment}>{` · measured ${ageSince(worktrees.measured_at)}`}</Text>
+        <Text color={c.comment}>{` · measured ${fixedAgeSince(worktrees.measured_at)}`}</Text>
       </Text>
     ),
     actions: isTerminal(ui) ? undefined : iconPicker(ui, 'layers', filterDropdown(view, facts)),
-    children: [
-      measureNote(view, worktrees),
-      ...worktreeList(view, shownWorktrees, facts),
-      <Text color={c.comment}>{measuredText}</Text>,
-    ],
+    children: [measureNote(view, worktrees), ...worktreeList(view, shownWorktrees, facts)],
   })
 }

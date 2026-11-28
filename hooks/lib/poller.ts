@@ -1,5 +1,4 @@
 import type { EngineInterface as Engine } from 'claude-code'
-import { toastNewAlerts } from './alerts'
 import { DOCKER_TIMEOUT_MS, measureTimeoutMs, runBackend, SNAPSHOT_TIMEOUT_MS } from './backend'
 import { clockKey } from './health'
 import { historyOrNull, nextHistory, SECONDS_PER_SAMPLE } from './history'
@@ -19,7 +18,6 @@ import {
   readSnapshot,
   updateClockKey,
   updateOwnerId,
-  updateStartedAt,
 } from './store'
 import { refreshTunnels } from './tunnels'
 
@@ -28,7 +26,10 @@ const POLL_INTERVAL_MS = SECONDS_PER_SAMPLE * MILLISECONDS_PER_SECOND
 const LEADER_SNAPSHOT = ['snapshot']
 const FOLLOWER_SNAPSHOT = ['snapshot', '--cached']
 
+const TICKS_PER_TUNNEL_REFRESH = 6
+
 let isPolling = false
+let tickCount = 0
 const isMeasuring = { worktrees: false, docker: false }
 
 async function readSharedHistory($: Engine): Promise<MonitorHistory> {
@@ -85,7 +86,6 @@ async function pollOnce($: Engine, isLeader: boolean): Promise<void> {
   const history = isLeader ? nextHistory(sharedHistory, parsed.snapshot, nowInSeconds()) : sharedHistory
   if (isLeader) await writeSharedHistory($, history)
   await publish($, parsed.snapshot, history)
-  await toastNewAlerts($, history)
   if (isLeader) startDueMeasures($, parsed.snapshot)
 }
 
@@ -93,9 +93,11 @@ async function tick($: Engine): Promise<void> {
   const isLeader = await renewLease($)
   if (isPolling) return
   isPolling = true
+  tickCount += 1
   try {
     await pollOnce($, isLeader)
-    if (await readIsConsoleOpen($)) await refreshTunnels($)
+    const isTunnelTick = tickCount % TICKS_PER_TUNNEL_REFRESH === 0
+    if (isTunnelTick && (await readIsConsoleOpen($))) await refreshTunnels($)
   } catch (pollError) {
     await publishError($, { reason: 'mod_bug', detail: String(pollError) })
   } finally {
@@ -106,7 +108,6 @@ async function tick($: Engine): Promise<void> {
 
 export async function startPoller($: Engine): Promise<void> {
   await updateOwnerId($, id => id || crypto.randomUUID())
-  await updateStartedAt($, startedAt => startedAt || nowInSeconds())
   await loadChoices($)
   $.clock.every(POLL_INTERVAL_MS, () => void tick($))
   void tick($)

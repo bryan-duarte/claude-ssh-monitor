@@ -210,7 +210,23 @@ function sparkText(samples: Sample[], columns: number, maximum?: number): string
     .join('')
 }
 
+const MAX_CACHED_CHARTS = 32
+const chartOfSignature = new Map<string, Tree>()
+
 export function historyChart(ui: Ui, props: HistoryChartProps): Tree {
+  const signature = `${ui.surface}|${JSON.stringify(props)}`
+  const cached = chartOfSignature.get(signature)
+  if (cached !== undefined) return cached
+  const chart = buildHistoryChart(ui, props)
+  if (chartOfSignature.size >= MAX_CACHED_CHARTS) {
+    const oldestSignature = chartOfSignature.keys().next().value
+    if (oldestSignature !== undefined) chartOfSignature.delete(oldestSignature)
+  }
+  chartOfSignature.set(signature, chart)
+  return chart
+}
+
+function buildHistoryChart(ui: Ui, props: HistoryChartProps): Tree {
   if (ui.surface === 'terminal') {
     const { Raster } = ui.el
     return <Raster key={props.key} columns={props.columns} rows={props.rows} cells={brailleHistory(props).pack()} />

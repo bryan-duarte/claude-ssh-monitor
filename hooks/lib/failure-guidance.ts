@@ -113,7 +113,7 @@ const BACKEND_GUIDANCE: Record<BackendFailureReason, () => Guidance> = {
     summary: 'The backend printed data that the console cannot read.',
     nextStep: `Install the ${BRAND} plugin again, so the backend and the console match.`,
   }),
-  mod_bug: () => ({ summary: 'The backend stopped with an error.', nextStep: `Read ${LOG_FILE}, and report the error.` }),
+  mod_bug: () => ({ summary: `The ${BRAND} mod stopped with an error.`, nextStep: `Read ${LOG_FILE}, and report the error.` }),
   runtime_dir: () => ({
     summary: `${BRAND} cannot use its folders.`,
     nextStep: 'Make sure that you own /tmp/ssh-monitor-<your uid> and ~/.local/state/ssh-monitor.',
@@ -156,6 +156,14 @@ export function hostFailureGuidance(host: HostSnapshot, settings: MonitorSetting
 export const hostProblemGuidance = (problem: HostProblem): Guidance => HOST_PROBLEM_GUIDANCE[problem.reason](problem)
 
 export const backendGuidance = (failure: BackendFailure): Guidance => BACKEND_GUIDANCE[failure.reason]()
+
+export const nextStepLine = (guidance: Guidance): string => `Next: ${guidance.nextStep}`
+
+export const guidanceLines = (guidance: Guidance, detail: string | null): string[] => [
+  guidance.summary,
+  ...(detail ? [detail] : []),
+  nextStepLine(guidance),
+]
 
 function configProblemOutcome(problem: ConfigProblem, settings: MonitorSettings): string {
   if (problem.file === 'hosts.conf') return `${BRAND} skips this line.`
