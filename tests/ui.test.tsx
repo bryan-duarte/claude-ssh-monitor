@@ -338,8 +338,12 @@ test('a chart with the same samples comes from the cache, new samples build a ne
 test('a mod error blames the mod and gives one Next step', async ($, on) => {
   seedState(on, { error: { reason: 'mod_bug', detail: 'TypeError: boom' } })
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect((await ui.find({ type: 'Text', text: /stopped with an error/ }))?.text).toBe('The ssh-monitor mod stopped with an error.')
-  expect((await ui.find({ type: 'Text', text: /^Next: / }))?.text).toBe('Next: Read ~/.local/state/ssh-monitor/herdwatch.log, and report the error.')
+  expect((await ui.find({ type: 'Text', text: /stopped with an error/ }))?.text).toBe(
+    'The ssh-monitor mod stopped with an error.',
+  )
+  expect((await ui.find({ type: 'Text', text: /^Next: / }))?.text).toBe(
+    'Next: Read ~/.local/state/ssh-monitor/herdwatch.log, and report the error.',
+  )
   await ui.unmount()
 })
 
