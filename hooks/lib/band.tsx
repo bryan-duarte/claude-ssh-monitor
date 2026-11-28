@@ -16,6 +16,10 @@ const TOGGLE_HOTKEY = 'm'
 const TOGGLE_COLUMNS = 4
 const OVERFLOW_COLUMNS = 4
 const READING_COLUMNS = 1 + 1 + READING_CELLS + 1 + 6
+const READINGS_PER_HOST = 2
+const LABEL_ICON_AND_GAP_COLUMNS = 3
+const ALERT_MARK_COLUMNS = 2
+const STALE_MARK_COLUMNS = 2
 const OPEN_TOGGLE_GLYPH = '◨'
 const CLOSED_TOGGLE_GLYPH = '◫'
 const FAILED_POLL_MARK = '!'
@@ -79,13 +83,13 @@ function hostSegment(ui: Ui, host: HostSnapshot, settings: MonitorSettings, hist
   )
 }
 
-const ALERT_MARK_COLUMNS = 2
-
 const segmentColumns = (host: HostSnapshot): number =>
   host.label.length +
-  3 +
+  LABEL_ICON_AND_GAP_COLUMNS +
   ALERT_MARK_COLUMNS +
-  (host.state === 'ok' ? 2 * (READING_COLUMNS + 1) + 2 : UNREACHABLE_MARKS[host.state].mark.length + 1)
+  (host.state === 'ok'
+    ? READINGS_PER_HOST * (READING_COLUMNS + 1) + STALE_MARK_COLUMNS
+    : UNREACHABLE_MARKS[host.state].mark.length + 1)
 
 function hostsThatFit(hosts: HostSnapshot[], bodyColumns: number): HostSnapshot[] {
   let room = bodyColumns - TOGGLE_COLUMNS - OVERFLOW_COLUMNS - 2

@@ -26,7 +26,8 @@ export const dialogOf = (plan: AskPlan): PendingDialog => ({ plan, lines: plan.l
 
 export function escalationOf(dialog: PendingDialog, chosen: AskOption, result: ActionResult): PendingDialog | null {
   const { escalation } = dialog.plan
-  if (result.ok || escalation === null || result.reason !== escalation.reason) return null
+  const canEscalate = !result.ok && escalation !== null && result.reason === escalation.reason
+  if (!canEscalate) return null
   const lines = linesOf([result.message, result.detail].filter(Boolean), [])
   const forceOption: AskOption = { label: escalation.label, flags: [...chosen.flags, escalation.flag] }
   return { plan: dialog.plan, lines, options: [forceOption] }
