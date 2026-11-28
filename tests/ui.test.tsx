@@ -1,5 +1,8 @@
 import type { On } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
+import { GRADIENTS } from '../hooks/lib/palette'
+import { historyChart } from '../hooks/lib/ui/charts'
+import type { Ui } from '../hooks/lib/ui/ui'
 import type { ConsoleTab } from '../types'
 import { hostSnapshot, snapshot } from './fixtures'
 
@@ -322,4 +325,12 @@ test('/ssh-monitor opens the console and writes no transcript text', async ($, o
   on('ui.open', () => ({ value: { isPlaced: true } }))
   const answer = await $.command.run({ command: 'ssh-monitor', args: '' } as never)
   expect((answer as { text?: string }).text).toBeUndefined()
+})
+
+test('a chart with the same samples comes from the cache, new samples build a new one', () => {
+  const ui = { surface: 'desktop', el: { Svg: 'Svg' }, root: '' } as unknown as Ui
+  const chartProps = { key: 'cpu', samples: [10, 20, 30], gradient: GRADIENTS.cpu, markers: [], columns: 20, rows: 4, alt: 'cpu' }
+  const first = historyChart(ui, chartProps)
+  expect(historyChart(ui, { ...chartProps, samples: [10, 20, 30] })).toBe(first)
+  expect(historyChart(ui, { ...chartProps, samples: [10, 20, 31] })).not.toBe(first)
 })

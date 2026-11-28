@@ -26,7 +26,10 @@ const POLL_INTERVAL_MS = SECONDS_PER_SAMPLE * MILLISECONDS_PER_SECOND
 const LEADER_SNAPSHOT = ['snapshot']
 const FOLLOWER_SNAPSHOT = ['snapshot', '--cached']
 
+const TICKS_PER_TUNNEL_REFRESH = 6
+
 let isPolling = false
+let tickCount = 0
 const isMeasuring = { worktrees: false, docker: false }
 
 async function readSharedHistory($: Engine): Promise<MonitorHistory> {
@@ -90,9 +93,11 @@ async function tick($: Engine): Promise<void> {
   const isLeader = await renewLease($)
   if (isPolling) return
   isPolling = true
+  tickCount += 1
   try {
     await pollOnce($, isLeader)
-    if (await readIsConsoleOpen($)) await refreshTunnels($)
+    const isTunnelTick = tickCount % TICKS_PER_TUNNEL_REFRESH === 0
+    if (isTunnelTick && (await readIsConsoleOpen($))) await refreshTunnels($)
   } catch (pollError) {
     await publishError($, { reason: 'mod_bug', detail: String(pollError) })
   } finally {

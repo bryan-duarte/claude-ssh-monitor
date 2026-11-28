@@ -53,7 +53,8 @@ export async function publish($: Engine, snapshot: Snapshot, history: MonitorHis
   }
   await update($, historyAtom, () => history)
   await update($, snapshotAtom, () => lightSnapshot)
-  await update($, errorAtom, () => null)
+  const hasPublishedError = (await read($, errorAtom)) !== null
+  if (hasPublishedError) await update($, errorAtom, () => null)
 }
 
 export async function publishError($: Engine, failure: BackendFailure): Promise<void> {
